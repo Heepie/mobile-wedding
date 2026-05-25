@@ -21,27 +21,29 @@ class ProjectExporter {
     required InvitationProject project,
     required Iterable<UploadedAsset> uploadedAssets,
   }) {
+    final assets = uploadedAssets.toList();
+    final exportProject = _projectForExport(project, assets);
     final archive = Archive();
     archive.addFile(
       ArchiveFile.string(
         'lib/config/wedding_config.dart',
-        buildWeddingConfig(project),
+        buildWeddingConfig(exportProject),
       ),
     );
     archive.addFile(
       ArchiveFile.string(
         'lib/repository/local_datasource.generated.dart',
-        buildGeneratedDatasource(project),
+        buildGeneratedDatasource(exportProject),
       ),
     );
     archive.addFile(
       ArchiveFile.string(
         'wedding_builder_project.json',
-        const JsonEncoder.withIndent('  ').convert(project.toJson()),
+        const JsonEncoder.withIndent('  ').convert(exportProject.toJson()),
       ),
     );
 
-    for (final asset in uploadedAssets) {
+    for (final asset in assets) {
       archive.addFile(ArchiveFile.bytes(asset.exportPath, asset.bytes));
     }
 
@@ -180,6 +182,50 @@ class WeddingConfig {
   ];
 }
 ''';
+  }
+
+  InvitationProject _projectForExport(
+    InvitationProject project,
+    Iterable<UploadedAsset> uploadedAssets,
+  ) {
+    final assetsByMediaId = {
+      for (final asset in uploadedAssets) asset.mediaId: asset,
+    };
+    if (assetsByMediaId.isEmpty) return project;
+
+    return InvitationProject(
+      schemaVersion: project.schemaVersion,
+      meta: project.meta,
+      announcement: project.announcement,
+      profile: project.profile,
+      share: project.share,
+      ending: project.ending,
+      sections:
+          project.sections.map((section) {
+            return InvitationSection(
+              id: section.id,
+              kind: section.kind,
+              label: section.label,
+              enabled: section.enabled,
+              messages: section.messages,
+              media:
+                  section.media.map((media) {
+                    final asset = assetsByMediaId[media.id];
+                    if (asset == null) return media;
+                    return InvitationMedia(
+                      id: media.id,
+                      kind: media.kind,
+                      path: asset.exportPath,
+                      thumbnailPath: media.thumbnailPath,
+                      isWidthBigger: media.isWidthBigger,
+                      alignment: media.alignment,
+                    );
+                  }).toList(),
+              fields: section.fields,
+              accountGroups: section.accountGroups,
+            );
+          }).toList(),
+    );
   }
 
   List<String>? _mediaPaths(

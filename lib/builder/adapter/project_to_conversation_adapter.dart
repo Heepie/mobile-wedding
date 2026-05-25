@@ -208,6 +208,12 @@ class ProjectToConversationAdapter {
 
   MediaContent _toMedia(InvitationMedia media) {
     return switch (media.kind) {
+      InvitationMediaKind.localImage when _isUrlBackedImage(media.path) =>
+        RemoteImageContent(
+          path: media.path,
+          isWidthBigger: media.isWidthBigger,
+          alignment: media.flutterAlignment,
+        ),
       InvitationMediaKind.localImage => LocalImageContent(
         path: media.path,
         isWidthBigger: media.isWidthBigger,
@@ -233,5 +239,13 @@ class ProjectToConversationAdapter {
     );
     if (finalPhoto.isEmpty) return 300;
     return int.tryParse(finalPhoto.first.fields['endDelayMs'] ?? '') ?? 300;
+  }
+
+  bool _isUrlBackedImage(String path) {
+    final lower = path.toLowerCase();
+    return lower.startsWith('blob:') ||
+        lower.startsWith('data:') ||
+        lower.startsWith('http://') ||
+        lower.startsWith('https://');
   }
 }

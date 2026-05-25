@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_wedding/builder/adapter/project_to_conversation_adapter.dart';
 import 'package:mobile_wedding/builder/model/default_invitation_project.dart';
+import 'package:mobile_wedding/builder/model/invitation_media.dart';
+import 'package:mobile_wedding/builder/model/invitation_project.dart';
+import 'package:mobile_wedding/builder/model/invitation_section.dart';
 import 'package:mobile_wedding/model/content.dart';
 import 'package:mobile_wedding/model/conversation.dart';
 import 'package:mobile_wedding/model/user.dart';
@@ -15,6 +18,65 @@ void main() {
 
     expect(adapted.map(_summary), generated.map(_summary));
   });
+
+  test('adapter treats local blob image paths as remote preview images', () {
+    final original = buildDefaultInvitationProject();
+    final section = original.sections.first;
+    final media = section.media.first;
+    final project = _replaceSection(
+      original,
+      InvitationSection(
+        id: section.id,
+        kind: section.kind,
+        label: section.label,
+        enabled: section.enabled,
+        messages: section.messages,
+        media: [
+          InvitationMedia(
+            id: media.id,
+            kind: media.kind,
+            path: 'blob:http://localhost/uploaded-image',
+            thumbnailPath: media.thumbnailPath,
+            isWidthBigger: media.isWidthBigger,
+            alignment: media.alignment,
+          ),
+        ],
+        fields: section.fields,
+        accountGroups: section.accountGroups,
+      ),
+    );
+
+    final adapted = const ProjectToConversationAdapter().build(project);
+    final mediaList =
+        adapted
+            .map((item) => item.conversation)
+            .whereType<Message>()
+            .map((message) => message.content)
+            .whereType<MediaListContent>()
+            .first;
+
+    expect(mediaList.mediaList.single, isA<RemoteImageContent>());
+  });
+}
+
+InvitationProject _replaceSection(
+  InvitationProject project,
+  InvitationSection replacement,
+) {
+  return InvitationProject(
+    schemaVersion: project.schemaVersion,
+    meta: project.meta,
+    announcement: project.announcement,
+    profile: project.profile,
+    share: project.share,
+    ending: project.ending,
+    sections:
+        project.sections
+            .map(
+              (section) => section.id == replacement.id ? replacement : section,
+            )
+            .toList(),
+  );
 }
 
 String _summary(ConversationWithDelay item) {

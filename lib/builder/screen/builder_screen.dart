@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_wedding/builder/model/default_invitation_project.dart';
+import 'package:mobile_wedding/builder/platform/upload_preview_url.dart'
+    if (dart.library.html) 'package:mobile_wedding/builder/platform/upload_preview_url_web.dart';
 import 'package:mobile_wedding/builder/model/invitation_media.dart';
 import 'package:mobile_wedding/builder/model/invitation_project.dart';
 import 'package:mobile_wedding/builder/model/uploaded_asset.dart';
@@ -25,6 +27,14 @@ class _BuilderScreenState extends State<BuilderScreen> {
   late InvitationProject _project = buildDefaultInvitationProject();
   final Map<String, UploadedAsset> _uploadedAssets = {};
   int _selectedSectionIndex = 0;
+
+  @override
+  void dispose() {
+    for (final asset in _uploadedAssets.values) {
+      revokeUploadPreviewUrl(asset.previewPath);
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -361,14 +371,32 @@ class _BuilderScreenState extends State<BuilderScreen> {
     if (file == null || bytes == null) return;
 
     final media = section.media[index];
+    _discardUploadedAsset(media.id);
+
+    final uploadBytes = Uint8List.fromList(bytes);
     final exportPath = _generatedAssetPath(section, index, file.name);
+    final previewPath = createUploadPreviewUrl(
+      uploadBytes,
+      _mimeTypeForFileName(file.name),
+    );
     _uploadedAssets[media.id] = UploadedAsset(
       mediaId: media.id,
       originalName: file.name,
       exportPath: exportPath,
-      bytes: Uint8List.fromList(bytes),
+      previewPath: previewPath,
+      bytes: uploadBytes,
     );
-    _updateMediaPath(section, index, exportPath);
+    _updateMediaPath(section, index, previewPath, keepUploadedAsset: true);
+  }
+
+  String _mimeTypeForFileName(String name) {
+    return switch (_safeExtension(name)) {
+      '.png' => 'image/png',
+      '.gif' => 'image/gif',
+      '.webp' => 'image/webp',
+      '.svg' => 'image/svg+xml',
+      _ => 'image/jpeg',
+    };
   }
 
   String _generatedAssetPath(
@@ -388,9 +416,17 @@ class _BuilderScreenState extends State<BuilderScreen> {
     return extension;
   }
 
-  void _updateMediaPath(InvitationSection section, int index, String path) {
+  void _updateMediaPath(
+    InvitationSection section,
+    int index,
+    String path, {
+    bool keepUploadedAsset = false,
+  }) {
     final media = [...section.media];
     final current = media[index];
+    if (!keepUploadedAsset) {
+      _discardUploadedAsset(current.id);
+    }
     media[index] = InvitationMedia(
       id: current.id,
       kind: current.kind,
@@ -419,8 +455,16 @@ class _BuilderScreenState extends State<BuilderScreen> {
   }
 
   void _removeMedia(InvitationSection section, int index) {
+    _discardUploadedAsset(section.media[index].id);
     final media = [...section.media]..removeAt(index);
     _replaceSelectedSection(_copySection(section, media: media));
+  }
+
+  void _discardUploadedAsset(String mediaId) {
+    final removed = _uploadedAssets.remove(mediaId);
+    if (removed != null) {
+      revokeUploadPreviewUrl(removed.previewPath);
+    }
   }
 
   void _updateShare({String? ogTitle, String? ogDescription, String? ogImage}) {

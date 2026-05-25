@@ -52,6 +52,16 @@ class SingleImage extends StatelessWidget {
   }
 
   Widget _buildImage() {
+    if (_usesBrowserImageProvider(path)) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        alignment: alignment,
+        filterQuality: FilterQuality.low,
+        errorBuilder: (context, error, stackTrace) => const Icon(Icons.error),
+      );
+    }
+
     if (isRemote) {
       return CachedNetworkImage(
         imageUrl: path,
@@ -59,8 +69,7 @@ class SingleImage extends StatelessWidget {
         alignment: alignment,
         filterQuality: FilterQuality.low,
         placeholder:
-            (context, url) =>
-                const Center(child: CircularProgressIndicator()),
+            (context, url) => const Center(child: CircularProgressIndicator()),
         errorWidget: (context, url, error) => const Icon(Icons.error),
       );
     }
@@ -70,5 +79,10 @@ class SingleImage extends StatelessWidget {
       alignment: alignment,
       filterQuality: FilterQuality.low,
     );
+  }
+
+  bool _usesBrowserImageProvider(String value) {
+    final lower = value.toLowerCase();
+    return lower.startsWith('blob:') || lower.startsWith('data:');
   }
 }
