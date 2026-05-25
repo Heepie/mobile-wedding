@@ -290,6 +290,15 @@ class _BuilderScreenState extends State<BuilderScreen> {
               decoration: const InputDecoration(labelText: '이미지/영상 경로'),
               onChanged: (value) => _updateMediaPath(section, index, value),
             ),
+            _alignmentField(
+              value: media.alignment,
+              onChanged:
+                  (value) => _updateMedia(
+                    section,
+                    index,
+                    _copyMedia(media, alignment: value),
+                  ),
+            ),
           ],
         ),
       ),
@@ -630,6 +639,23 @@ class _BuilderScreenState extends State<BuilderScreen> {
                 ),
               ),
         ),
+        _alignmentField(
+          value: media.alignment,
+          onChanged:
+              (value) => _replaceContentMedia(
+                section,
+                itemIndex,
+                content,
+                0,
+                InvitationMedia.video(
+                  id: media.id,
+                  path: media.path,
+                  thumbnailPath: media.thumbnailPath ?? '',
+                  isWidthBigger: media.isWidthBigger,
+                  alignment: value,
+                ),
+              ),
+        ),
       ],
     );
   }
@@ -682,8 +708,44 @@ class _BuilderScreenState extends State<BuilderScreen> {
                 ),
             icon: const Icon(Icons.delete_outline),
           ),
+          SizedBox(
+            width: 128,
+            child: _alignmentField(
+              value: media.alignment,
+              onChanged:
+                  (value) => _replaceContentMedia(
+                    section,
+                    itemIndex,
+                    content,
+                    mediaIndex,
+                    _copyMedia(media, alignment: value),
+                  ),
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _alignmentField({
+    required String value,
+    required ValueChanged<String> onChanged,
+  }) {
+    final normalized =
+        const ['center', 'topCenter', 'bottomCenter'].contains(value)
+            ? value
+            : 'center';
+    return DropdownButtonFormField<String>(
+      value: normalized,
+      decoration: const InputDecoration(labelText: '정렬'),
+      items: const [
+        DropdownMenuItem(value: 'center', child: Text('가운데')),
+        DropdownMenuItem(value: 'topCenter', child: Text('위')),
+        DropdownMenuItem(value: 'bottomCenter', child: Text('아래')),
+      ],
+      onChanged: (value) {
+        if (value != null) onChanged(value);
+      },
     );
   }
 
@@ -935,6 +997,21 @@ class _BuilderScreenState extends State<BuilderScreen> {
       isWidthBigger: current.isWidthBigger,
       alignment: current.alignment,
     );
+    _replaceSelectedSection(_copySection(section, media: media));
+  }
+
+  void _updateMedia(
+    InvitationSection section,
+    int index,
+    InvitationMedia next, {
+    bool keepUploadedAsset = false,
+  }) {
+    final media = [...section.media];
+    final current = media[index];
+    if (!keepUploadedAsset && current.path != next.path) {
+      _discardUploadedAsset(current.id);
+    }
+    media[index] = next;
     _replaceSelectedSection(_copySection(section, media: media));
   }
 
@@ -1293,6 +1370,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
     InvitationMedia media, {
     String? path,
     String? thumbnailPath,
+    String? alignment,
   }) {
     return InvitationMedia(
       id: media.id,
@@ -1300,7 +1378,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
       path: path ?? media.path,
       thumbnailPath: thumbnailPath ?? media.thumbnailPath,
       isWidthBigger: media.isWidthBigger,
-      alignment: media.alignment,
+      alignment: alignment ?? media.alignment,
     );
   }
 
