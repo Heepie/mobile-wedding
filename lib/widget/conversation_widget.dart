@@ -49,7 +49,9 @@ class _ConversationWidgetState extends State<ConversationWidget> {
     if (!_isInitialized) {
       _isInitialized = true;
       _precacheImages();
-      widget.viewModel.startConversation();
+      if (!widget.viewModel.isShowImmediately) {
+        widget.viewModel.startConversation();
+      }
     }
   }
 
@@ -118,14 +120,16 @@ class _ConversationWidgetState extends State<ConversationWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final child = widget.viewModel.isShowImmediately
-        ? _buildImmediateList()
-        : _buildAnimatedList();
+    final child =
+        widget.viewModel.isShowImmediately
+            ? _buildImmediateList()
+            : _buildAnimatedList();
 
     return Padding(
-      padding: _hasEnded
-          ? EdgeInsetsDirectional.zero
-          : const EdgeInsetsDirectional.only(bottom: 200),
+      padding:
+          _hasEnded
+              ? EdgeInsetsDirectional.zero
+              : const EdgeInsetsDirectional.only(bottom: 200),
       child: child,
     );
   }
@@ -204,8 +208,7 @@ class _ConversationWidgetState extends State<ConversationWidget> {
               width: maxWidth,
               height: 200,
               child: AutoSizeText.rich(
-                spanFromString(
-                    WeddingConfig.endingMessage),
+                spanFromString(WeddingConfig.endingMessage),
                 style: const TextStyle(fontSize: 50),
                 minFontSize: 20,
                 textAlign: TextAlign.center,
@@ -337,7 +340,10 @@ class _MessageWidget extends StatelessWidget {
       crossAxisAlignment: alignment,
       children: [
         if (!prevIsSameSender && _isReceived)
-          Text(WeddingConfig.senderDisplayName, style: const TextStyle(fontSize: 14)),
+          Text(
+            WeddingConfig.senderDisplayName,
+            style: const TextStyle(fontSize: 14),
+          ),
         if (!prevIsSameSender && !_isReceived) const SizedBox(height: 12),
       ],
     );
