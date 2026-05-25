@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile_wedding/builder/screen/builder_screen.dart';
 import 'package:mobile_wedding/model/content.dart';
 import 'package:mobile_wedding/screen/image_viewer_screen.dart';
 import 'package:mobile_wedding/screen/main_screen.dart';
@@ -17,6 +18,10 @@ class AppRouter {
       GoRoute(
         path: '/',
         builder: (context, state) => MainScreen(viewModel: viewModel),
+      ),
+      GoRoute(
+        path: '/builder',
+        builder: (context, state) => const BuilderScreen(),
       ),
       GoRoute(
         path: '/viewer',

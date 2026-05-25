@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mobile_wedding/repository/local_datasource.dart';
 import 'package:mobile_wedding/config/wedding_config.dart';
@@ -8,6 +9,7 @@ import 'package:mobile_wedding/router/app_router.dart';
 import 'package:mobile_wedding/viewmodel/conversation_viewmodel.dart';
 
 void main() {
+  usePathUrlStrategy();
   initializeDateFormatting('ko_KR');
   runApp(const MyApp());
 }

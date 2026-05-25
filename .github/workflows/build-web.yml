@@ -1,0 +1,40 @@
+name: Build Flutter Web
+
+on:
+  workflow_call:
+    inputs:
+      base-href:
+        required: true
+        type: string
+      copy-404:
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate index.html from template
+        run: dart run tool/generate_index_html.dart
+
+      - name: Build web
+        run: flutter build web --release --base-href ${{ inputs.base-href }}
+
+      - name: Copy 404.html for SPA routing
+        if: ${{ inputs.copy-404 }}
+        run: cp build/web/index.html build/web/404.html
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
