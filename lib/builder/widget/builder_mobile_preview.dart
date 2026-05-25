@@ -60,16 +60,7 @@ class _AnnouncementPreview extends StatelessWidget {
             bottomLeft: Radius.circular(12),
             bottomRight: Radius.circular(12),
           ),
-          child: Image.asset(
-            announcement.introImage,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            errorBuilder:
-                (context, error, stackTrace) => const SizedBox(
-                  height: 240,
-                  child: Center(child: Icon(Icons.image_not_supported)),
-                ),
-          ),
+          child: _PreviewImage(path: announcement.introImage),
         ),
         const SizedBox(height: 16),
         Text(
@@ -85,6 +76,50 @@ class _AnnouncementPreview extends StatelessWidget {
         const TextButton(onPressed: null, child: Text('전체 내용 바로 보기')),
         const SizedBox(height: 8),
       ],
+    );
+  }
+}
+
+class _PreviewImage extends StatelessWidget {
+  final String path;
+
+  const _PreviewImage({required this.path});
+
+  @override
+  Widget build(BuildContext context) {
+    final image =
+        _usesNetworkProvider(path)
+            ? Image.network(
+              path,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: _imageError,
+            )
+            : Image.asset(
+              path,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: _imageError,
+            );
+    return image;
+  }
+
+  bool _usesNetworkProvider(String value) {
+    final lower = value.toLowerCase();
+    return lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        lower.startsWith('blob:') ||
+        lower.startsWith('data:');
+  }
+
+  Widget _imageError(
+    BuildContext context,
+    Object error,
+    StackTrace? stackTrace,
+  ) {
+    return const SizedBox(
+      height: 240,
+      child: Center(child: Icon(Icons.image_not_supported)),
     );
   }
 }

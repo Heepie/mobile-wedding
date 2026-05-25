@@ -15,6 +15,9 @@ import 'package:mobile_wedding/model/user.dart';
 class ProjectExporter {
   const ProjectExporter({this.adapter = const ProjectToConversationAdapter()});
 
+  static const announcementIntroAssetId = 'announcement_intro_image';
+  static const shareOgAssetId = 'share_og_image';
+
   final ProjectToConversationAdapter adapter;
 
   Uint8List buildZip({
@@ -196,9 +199,22 @@ class WeddingConfig {
     return InvitationProject(
       schemaVersion: project.schemaVersion,
       meta: project.meta,
-      announcement: project.announcement,
+      announcement: InvitationAnnouncement(
+        groomName: project.announcement.groomName,
+        brideName: project.announcement.brideName,
+        introImage:
+            assetsByMediaId[announcementIntroAssetId]?.exportPath ??
+            project.announcement.introImage,
+        dateVenue: project.announcement.dateVenue,
+      ),
       profile: project.profile,
-      share: project.share,
+      share: InvitationShare(
+        ogTitle: project.share.ogTitle,
+        ogDescription: project.share.ogDescription,
+        ogImage:
+            assetsByMediaId[shareOgAssetId]?.exportPath ??
+            project.share.ogImage,
+      ),
       ending: project.ending,
       sections:
           project.sections.map((section) {

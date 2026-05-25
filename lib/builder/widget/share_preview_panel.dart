@@ -20,7 +20,7 @@ class SharePreviewPanel extends StatelessWidget {
               AspectRatio(
                 aspectRatio: 1.91,
                 child:
-                    share.ogImage.startsWith('http')
+                    _usesNetworkProvider(share.ogImage)
                         ? Image.network(
                           share.ogImage,
                           fit: BoxFit.cover,
@@ -72,5 +72,13 @@ class SharePreviewPanel extends StatelessWidget {
       color: Color(0xFFEFEFEF),
       child: Center(child: Icon(Icons.image_not_supported)),
     );
+  }
+
+  bool _usesNetworkProvider(String value) {
+    final lower = value.toLowerCase();
+    return lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        lower.startsWith('blob:') ||
+        lower.startsWith('data:');
   }
 }

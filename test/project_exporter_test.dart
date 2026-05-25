@@ -171,6 +171,68 @@ void main() {
     expect(datasource, isNot(contains(previewPath)));
     expect(projectJson, isNot(contains(previewPath)));
   });
+
+  test('exporter rewrites announcement and share uploaded images', () {
+    final project = buildDefaultInvitationProject();
+    const introPreview = 'blob:http://localhost/intro';
+    const introExport = 'assets/images/generated/announcement_intro.png';
+    const ogPreview = 'blob:http://localhost/og';
+    const ogExport = 'assets/images/generated/share_og.png';
+    final editedProject = InvitationProject(
+      schemaVersion: project.schemaVersion,
+      meta: project.meta,
+      announcement: InvitationAnnouncement(
+        groomName: project.announcement.groomName,
+        brideName: project.announcement.brideName,
+        introImage: introPreview,
+        dateVenue: project.announcement.dateVenue,
+      ),
+      profile: project.profile,
+      share: InvitationShare(
+        ogTitle: project.share.ogTitle,
+        ogDescription: project.share.ogDescription,
+        ogImage: ogPreview,
+      ),
+      ending: project.ending,
+      sections: project.sections,
+    );
+
+    final bytes = const ProjectExporter().buildZip(
+      project: editedProject,
+      uploadedAssets: [
+        UploadedAsset(
+          mediaId: ProjectExporter.announcementIntroAssetId,
+          originalName: 'intro.png',
+          exportPath: introExport,
+          previewPath: introPreview,
+          bytes: Uint8List.fromList([7]),
+        ),
+        UploadedAsset(
+          mediaId: ProjectExporter.shareOgAssetId,
+          originalName: 'og.png',
+          exportPath: ogExport,
+          previewPath: ogPreview,
+          bytes: Uint8List.fromList([8]),
+        ),
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final files = {for (final file in archive.files) file.name: file};
+    final config = utf8.decode(
+      files['lib/config/wedding_config.dart']!.content as List<int>,
+    );
+    final projectJson = utf8.decode(
+      files['wedding_builder_project.json']!.content as List<int>,
+    );
+
+    expect(files.keys, containsAll([introExport, ogExport]));
+    expect(config, contains(introExport));
+    expect(config, contains(ogExport));
+    expect(projectJson, contains(introExport));
+    expect(projectJson, contains(ogExport));
+    expect(config, isNot(contains(introPreview)));
+    expect(config, isNot(contains(ogPreview)));
+  });
 }
 
 InvitationProject _replaceSection(
