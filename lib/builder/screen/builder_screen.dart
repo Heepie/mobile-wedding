@@ -669,59 +669,104 @@ class _BuilderScreenState extends State<BuilderScreen> {
     final media = content.media[mediaIndex];
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: TextFormField(
-              key: ValueKey('content_media_${media.id}'),
-              initialValue: media.path,
-              decoration: const InputDecoration(labelText: '이미지 경로'),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<InvitationMediaKind>(
+                  value: media.kind,
+                  decoration: const InputDecoration(labelText: '타입'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: InvitationMediaKind.localImage,
+                      child: Text('이미지'),
+                    ),
+                    DropdownMenuItem(
+                      value: InvitationMediaKind.video,
+                      child: Text('비디오'),
+                    ),
+                  ],
+                  onChanged:
+                      (value) => _replaceContentMedia(
+                        section,
+                        itemIndex,
+                        content,
+                        mediaIndex,
+                        _mediaWithKind(media, value ?? media.kind),
+                      ),
+                ),
+              ),
+              IconButton(
+                tooltip: '업로드',
+                onPressed:
+                    media.kind == InvitationMediaKind.video
+                        ? null
+                        : () => _pickContentMediaFile(
+                          section,
+                          itemIndex,
+                          content,
+                          mediaIndex,
+                        ),
+                icon: const Icon(Icons.upload_file),
+              ),
+              IconButton(
+                tooltip: '삭제',
+                onPressed:
+                    () => _removeContentMedia(
+                      section,
+                      itemIndex,
+                      content,
+                      mediaIndex,
+                    ),
+                icon: const Icon(Icons.delete_outline),
+              ),
+              SizedBox(
+                width: 128,
+                child: _alignmentField(
+                  value: media.alignment,
+                  onChanged:
+                      (value) => _replaceContentMedia(
+                        section,
+                        itemIndex,
+                        content,
+                        mediaIndex,
+                        _copyMedia(media, alignment: value),
+                      ),
+                ),
+              ),
+            ],
+          ),
+          TextFormField(
+            key: ValueKey('content_media_${media.id}_${media.kind.name}'),
+            initialValue: media.path,
+            decoration: InputDecoration(
+              labelText:
+                  media.kind == InvitationMediaKind.video ? '영상 경로' : '이미지 경로',
+            ),
+            onChanged:
+                (value) => _replaceContentMedia(
+                  section,
+                  itemIndex,
+                  content,
+                  mediaIndex,
+                  _copyMedia(media, path: value),
+                ),
+          ),
+          if (media.kind == InvitationMediaKind.video)
+            TextFormField(
+              key: ValueKey('content_media_thumb_${media.id}'),
+              initialValue: media.thumbnailPath ?? '',
+              decoration: const InputDecoration(labelText: '썸네일 경로'),
               onChanged:
                   (value) => _replaceContentMedia(
                     section,
                     itemIndex,
                     content,
                     mediaIndex,
-                    _copyMedia(media, path: value),
+                    _copyMedia(media, thumbnailPath: value),
                   ),
             ),
-          ),
-          IconButton(
-            tooltip: '업로드',
-            onPressed:
-                () => _pickContentMediaFile(
-                  section,
-                  itemIndex,
-                  content,
-                  mediaIndex,
-                ),
-            icon: const Icon(Icons.upload_file),
-          ),
-          IconButton(
-            tooltip: '삭제',
-            onPressed:
-                () => _removeContentMedia(
-                  section,
-                  itemIndex,
-                  content,
-                  mediaIndex,
-                ),
-            icon: const Icon(Icons.delete_outline),
-          ),
-          SizedBox(
-            width: 128,
-            child: _alignmentField(
-              value: media.alignment,
-              onChanged:
-                  (value) => _replaceContentMedia(
-                    section,
-                    itemIndex,
-                    content,
-                    mediaIndex,
-                    _copyMedia(media, alignment: value),
-                  ),
-            ),
-          ),
         ],
       ),
     );
@@ -1379,6 +1424,24 @@ class _BuilderScreenState extends State<BuilderScreen> {
       thumbnailPath: thumbnailPath ?? media.thumbnailPath,
       isWidthBigger: media.isWidthBigger,
       alignment: alignment ?? media.alignment,
+    );
+  }
+
+  InvitationMedia _mediaWithKind(
+    InvitationMedia media,
+    InvitationMediaKind kind,
+  ) {
+    if (kind == media.kind) return media;
+    return InvitationMedia(
+      id: media.id,
+      kind: kind,
+      path:
+          kind == InvitationMediaKind.video
+              ? ''
+              : 'assets/images/generated/new_image.jpg',
+      thumbnailPath: kind == InvitationMediaKind.video ? '' : null,
+      isWidthBigger: media.isWidthBigger,
+      alignment: media.alignment,
     );
   }
 
