@@ -1,9 +1,14 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_wedding/builder/model/default_invitation_project.dart';
 import 'package:mobile_wedding/builder/model/invitation_media.dart';
 import 'package:mobile_wedding/builder/model/invitation_project.dart';
+import 'package:mobile_wedding/builder/model/uploaded_asset.dart';
 import 'package:mobile_wedding/builder/model/invitation_section.dart';
 import 'package:mobile_wedding/builder/widget/builder_mobile_preview.dart';
+import 'package:mobile_wedding/builder/widget/export_button.dart';
 import 'package:mobile_wedding/builder/widget/share_preview_panel.dart';
 
 enum BuilderTab { invitation, share }
@@ -18,6 +23,7 @@ class BuilderScreen extends StatefulWidget {
 class _BuilderScreenState extends State<BuilderScreen> {
   BuilderTab _tab = BuilderTab.invitation;
   late InvitationProject _project = buildDefaultInvitationProject();
+  final Map<String, UploadedAsset> _uploadedAssets = {};
   int _selectedSectionIndex = 0;
 
   @override
@@ -110,7 +116,20 @@ class _BuilderScreenState extends State<BuilderScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(section.label, style: Theme.of(context).textTheme.titleLarge),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                section.label,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            ExportButton(
+              project: _project,
+              uploadedAssets: _uploadedAssets.values,
+            ),
+          ],
+        ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('섹션 표시'),
@@ -205,6 +224,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
             Row(
               children: [
                 Expanded(child: Text(media.kind.name)),
+                TextButton.icon(
+                  onPressed: () => _pickMediaFile(section, index),
+                  icon: const Icon(Icons.upload_file),
+                  label: const Text('업로드'),
+                ),
                 IconButton(
                   tooltip: '삭제',
                   onPressed: () => _removeMedia(section, index),
@@ -230,7 +254,20 @@ class _BuilderScreenState extends State<BuilderScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('링크 공유', style: Theme.of(context).textTheme.titleLarge),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '링크 공유',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              ExportButton(
+                project: _project,
+                uploadedAssets: _uploadedAssets.values,
+              ),
+            ],
+          ),
           TextFormField(
             initialValue: _project.share.ogTitle,
             decoration: const InputDecoration(labelText: '공유 제목'),
@@ -312,6 +349,43 @@ class _BuilderScreenState extends State<BuilderScreen> {
   void _removeMessage(InvitationSection section, int index) {
     final messages = [...section.messages]..removeAt(index);
     _replaceSelectedSection(_copySection(section, messages: messages));
+  }
+
+  Future<void> _pickMediaFile(InvitationSection section, int index) async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    final file = result?.files.single;
+    final bytes = file?.bytes;
+    if (file == null || bytes == null) return;
+
+    final media = section.media[index];
+    final exportPath = _generatedAssetPath(section, index, file.name);
+    _uploadedAssets[media.id] = UploadedAsset(
+      mediaId: media.id,
+      originalName: file.name,
+      exportPath: exportPath,
+      bytes: Uint8List.fromList(bytes),
+    );
+    _updateMediaPath(section, index, exportPath);
+  }
+
+  String _generatedAssetPath(
+    InvitationSection section,
+    int index,
+    String originalName,
+  ) {
+    final extension = _safeExtension(originalName);
+    return 'assets/images/generated/${section.id}_${index + 1}$extension';
+  }
+
+  String _safeExtension(String name) {
+    final dot = name.lastIndexOf('.');
+    if (dot == -1) return '.jpg';
+    final extension = name.substring(dot).toLowerCase();
+    if (!RegExp(r'^[.][a-z0-9]+$').hasMatch(extension)) return '.jpg';
+    return extension;
   }
 
   void _updateMediaPath(InvitationSection section, int index, String path) {
