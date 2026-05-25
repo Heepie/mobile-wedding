@@ -27,7 +27,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
   BuilderTab _tab = BuilderTab.invitation;
   late InvitationProject _project = buildDefaultInvitationProject();
   final Map<String, UploadedAsset> _uploadedAssets = {};
-  int _selectedSectionIndex = 0;
+  final int _selectedSectionIndex = 0;
 
   @override
   void dispose() {
@@ -93,114 +93,45 @@ class _BuilderScreenState extends State<BuilderScreen> {
   }
 
   Widget _sectionPanel() {
-    final sections = _project.sections;
-    final selected =
-        sections[_selectedSectionIndex.clamp(0, sections.length - 1)];
-
     return Card(
       margin: const EdgeInsets.fromLTRB(0, 24, 24, 24),
-      child: Row(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
         children: [
-          SizedBox(
-            width: 180,
-            child: ListView.builder(
-              itemCount: sections.length,
-              itemBuilder: (context, index) {
-                final section = sections[index];
-                return ListTile(
-                  selected: index == _selectedSectionIndex,
-                  title: Text(section.label),
-                  subtitle: Text(section.enabled ? '표시' : '숨김'),
-                  onTap: () => setState(() => _selectedSectionIndex = index),
-                );
-              },
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '청첩장',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              ExportButton(
+                project: _project,
+                uploadedAssets: _uploadedAssets.values,
+              ),
+            ],
           ),
-          const VerticalDivider(width: 1),
-          Expanded(child: _sectionEditor(selected)),
+          const Divider(height: 32),
+          _announcementEditor(),
+          _endingEditor(),
+          const Divider(height: 32),
+          Text('Content', style: Theme.of(context).textTheme.titleMedium),
+          for (var i = 0; i < _contentSection.conversationItems.length; i++)
+            _conversationItemEditor(_contentSection, i),
+          TextButton.icon(
+            onPressed: () => _addConversationItem(_contentSection),
+            icon: const Icon(Icons.add_comment),
+            label: const Text('Content 추가'),
+          ),
         ],
       ),
     );
   }
 
-  Widget _sectionEditor(InvitationSection section) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                section.label,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            ExportButton(
-              project: _project,
-              uploadedAssets: _uploadedAssets.values,
-            ),
-          ],
-        ),
-        const Divider(height: 32),
-        _announcementEditor(),
-        _endingEditor(),
-        const Divider(height: 32),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('섹션 표시'),
-          value: section.enabled,
-          onChanged:
-              (value) => _replaceSelectedSection(
-                _copySection(section, enabled: value),
-              ),
-        ),
-        Row(
-          children: [
-            OutlinedButton.icon(
-              onPressed:
-                  _selectedSectionIndex == 0 ? null : _moveSelectedSectionUp,
-              icon: const Icon(Icons.arrow_upward),
-              label: const Text('위로'),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              onPressed:
-                  _selectedSectionIndex == _project.sections.length - 1
-                      ? null
-                      : _moveSelectedSectionDown,
-              icon: const Icon(Icons.arrow_downward),
-              label: const Text('아래로'),
-            ),
-          ],
-        ),
-        const Divider(height: 32),
-        Text('메시지', style: Theme.of(context).textTheme.titleMedium),
-        for (var i = 0; i < section.messages.length; i++)
-          _messageEditor(section, i),
-        TextButton.icon(
-          onPressed: () => _addMessage(section),
-          icon: const Icon(Icons.add),
-          label: const Text('메시지 추가'),
-        ),
-        const Divider(height: 32),
-        Text('추가 Content', style: Theme.of(context).textTheme.titleMedium),
-        for (var i = 0; i < section.conversationItems.length; i++)
-          _conversationItemEditor(section, i),
-        TextButton.icon(
-          onPressed: () => _addConversationItem(section),
-          icon: const Icon(Icons.add_comment),
-          label: const Text('Content 추가'),
-        ),
-        const Divider(height: 32),
-        Text('이미지/영상', style: Theme.of(context).textTheme.titleMedium),
-        for (var i = 0; i < section.media.length; i++) _mediaEditor(section, i),
-        TextButton.icon(
-          onPressed: () => _addMedia(section),
-          icon: const Icon(Icons.add_photo_alternate),
-          label: const Text('이미지 경로 추가'),
-        ),
-      ],
-    );
+  InvitationSection get _contentSection {
+    final sections = _project.sections;
+    return sections[_selectedSectionIndex.clamp(0, sections.length - 1)];
   }
 
   Widget _announcementEditor() {
@@ -227,81 +158,20 @@ class _BuilderScreenState extends State<BuilderScreen> {
     );
   }
 
-  Widget _messageEditor(InvitationSection section, int index) {
-    final message = section.messages[index];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text('${message.sender.name} · ${message.kind.name}'),
-                ),
-                IconButton(
-                  tooltip: '삭제',
-                  onPressed: () => _removeMessage(section, index),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
-            ),
-            TextFormField(
-              key: ValueKey('message_${message.id}'),
-              initialValue: message.text,
-              minLines: 1,
-              maxLines: 4,
-              decoration: const InputDecoration(labelText: '문구'),
-              onChanged: (value) => _updateMessageText(section, index, value),
-            ),
-          ],
+  Widget _endingEditor() {
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: Text('엔딩', style: Theme.of(context).textTheme.titleMedium),
+      children: [
+        TextFormField(
+          key: const ValueKey('ending_message'),
+          initialValue: _project.ending.message,
+          minLines: 1,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: '엔딩 메시지'),
+          onChanged: (value) => _updateEnding(message: value),
         ),
-      ),
-    );
-  }
-
-  Widget _mediaEditor(InvitationSection section, int index) {
-    final media = section.media[index];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text(media.kind.name)),
-                TextButton.icon(
-                  onPressed: () => _pickMediaFile(section, index),
-                  icon: const Icon(Icons.upload_file),
-                  label: const Text('업로드'),
-                ),
-                IconButton(
-                  tooltip: '삭제',
-                  onPressed: () => _removeMedia(section, index),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
-            ),
-            TextFormField(
-              key: ValueKey('media_${media.id}'),
-              initialValue: media.path,
-              decoration: const InputDecoration(labelText: '이미지/영상 경로'),
-              onChanged: (value) => _updateMediaPath(section, index, value),
-            ),
-            _alignmentField(
-              value: media.alignment,
-              onChanged:
-                  (value) => _updateMedia(
-                    section,
-                    index,
-                    _copyMedia(media, alignment: value),
-                  ),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 
@@ -794,23 +664,6 @@ class _BuilderScreenState extends State<BuilderScreen> {
     );
   }
 
-  Widget _endingEditor() {
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      title: Text('엔딩', style: Theme.of(context).textTheme.titleMedium),
-      children: [
-        TextFormField(
-          key: const ValueKey('ending_message'),
-          initialValue: _project.ending.message,
-          minLines: 1,
-          maxLines: 4,
-          decoration: const InputDecoration(labelText: '엔딩 메시지'),
-          onChanged: (value) => _updateEnding(message: value),
-        ),
-      ],
-    );
-  }
-
   Widget _shareEditor() {
     return Card(
       margin: const EdgeInsets.fromLTRB(0, 24, 24, 24),
@@ -859,77 +712,10 @@ class _BuilderScreenState extends State<BuilderScreen> {
     );
   }
 
-  void _moveSelectedSectionUp() {
-    final sections = [..._project.sections];
-    final section = sections.removeAt(_selectedSectionIndex);
-    sections.insert(_selectedSectionIndex - 1, section);
-    setState(() {
-      _project = _copyProject(sections: sections);
-      _selectedSectionIndex -= 1;
-    });
-  }
-
-  void _moveSelectedSectionDown() {
-    final sections = [..._project.sections];
-    final section = sections.removeAt(_selectedSectionIndex);
-    sections.insert(_selectedSectionIndex + 1, section);
-    setState(() {
-      _project = _copyProject(sections: sections);
-      _selectedSectionIndex += 1;
-    });
-  }
-
   void _replaceSelectedSection(InvitationSection section) {
     final sections = [..._project.sections];
     sections[_selectedSectionIndex] = section;
     setState(() => _project = _copyProject(sections: sections));
-  }
-
-  void _updateMessageText(InvitationSection section, int index, String text) {
-    final messages = [...section.messages];
-    final message = messages[index];
-    messages[index] = InvitationMessage(
-      id: message.id,
-      sender: message.sender,
-      kind: message.kind,
-      text: text,
-      delayMs: message.delayMs,
-      typingBefore: message.typingBefore,
-      typingDelayMs: message.typingDelayMs,
-    );
-    _replaceSelectedSection(_copySection(section, messages: messages));
-  }
-
-  void _addMessage(InvitationSection section) {
-    _replaceSelectedSection(
-      _copySection(
-        section,
-        messages: [
-          ...section.messages,
-          InvitationMessage(
-            id: '${section.id}_message_${section.messages.length + 1}',
-            sender: InvitationMessageSender.me,
-            text: '새 메시지',
-            delayMs: 1000,
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _removeMessage(InvitationSection section, int index) {
-    final messages = [...section.messages]..removeAt(index);
-    _replaceSelectedSection(_copySection(section, messages: messages));
-  }
-
-  Future<void> _pickMediaFile(InvitationSection section, int index) async {
-    final media = section.media[index];
-    final previewPath = await _pickImageAsset(
-      assetId: media.id,
-      exportPathForName: (name) => _generatedAssetPath(section, index, name),
-    );
-    if (previewPath == null) return;
-    _updateMediaPath(section, index, previewPath, keepUploadedAsset: true);
   }
 
   Future<void> _pickAnnouncementImage() async {
@@ -991,15 +777,6 @@ class _BuilderScreenState extends State<BuilderScreen> {
     };
   }
 
-  String _generatedAssetPath(
-    InvitationSection section,
-    int index,
-    String originalName,
-  ) {
-    final extension = _safeExtension(originalName);
-    return 'assets/images/generated/${section.id}_${index + 1}$extension';
-  }
-
   String _generatedContentAssetPath(
     InvitationSection section,
     InvitationConversationItem item,
@@ -1021,65 +798,6 @@ class _BuilderScreenState extends State<BuilderScreen> {
     final extension = name.substring(dot).toLowerCase();
     if (!RegExp(r'^[.][a-z0-9]+$').hasMatch(extension)) return '.jpg';
     return extension;
-  }
-
-  void _updateMediaPath(
-    InvitationSection section,
-    int index,
-    String path, {
-    bool keepUploadedAsset = false,
-  }) {
-    final media = [...section.media];
-    final current = media[index];
-    if (!keepUploadedAsset) {
-      _discardUploadedAsset(current.id);
-    }
-    media[index] = InvitationMedia(
-      id: current.id,
-      kind: current.kind,
-      path: path,
-      thumbnailPath: current.thumbnailPath,
-      isWidthBigger: current.isWidthBigger,
-      alignment: current.alignment,
-    );
-    _replaceSelectedSection(_copySection(section, media: media));
-  }
-
-  void _updateMedia(
-    InvitationSection section,
-    int index,
-    InvitationMedia next, {
-    bool keepUploadedAsset = false,
-  }) {
-    final media = [...section.media];
-    final current = media[index];
-    if (!keepUploadedAsset && current.path != next.path) {
-      _discardUploadedAsset(current.id);
-    }
-    media[index] = next;
-    _replaceSelectedSection(_copySection(section, media: media));
-  }
-
-  void _addMedia(InvitationSection section) {
-    _replaceSelectedSection(
-      _copySection(
-        section,
-        media: [
-          ...section.media,
-          InvitationMedia.localImage(
-            id: '${section.id}_media_${section.media.length + 1}',
-            path: 'assets/images/generated/new_image.jpg',
-            isWidthBigger: true,
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _removeMedia(InvitationSection section, int index) {
-    _discardUploadedAsset(section.media[index].id);
-    final media = [...section.media]..removeAt(index);
-    _replaceSelectedSection(_copySection(section, media: media));
   }
 
   void _addConversationItem(InvitationSection section) {
