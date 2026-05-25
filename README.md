@@ -5,6 +5,70 @@
 Flutter 기반 모바일 청첩장 프로젝트입니다.
 설정 파일 하나만 수정하면 나만의 청첩장을 만들 수 있습니다.
 
+
+## Builder v1로 비개발자가 수정하기
+
+개발을 모르는 사용자는 Dart/JSON 파일을 직접 수정하지 않고 별도 Builder 화면에서 청첩장을 편집합니다.
+
+### Builder 실행
+
+```bash
+flutter run -t lib/builder/main_builder.dart -d chrome
+```
+
+Builder는 실제 배포용 `/` 라우트에 포함되지 않습니다. 즉, 일반 청첩장 사이트에는 편집 화면이 노출되지 않습니다.
+
+### 사용자 편집 UX
+
+상단 토글로 두 영역을 전환합니다.
+
+- **청첩장**
+  - 좌측: 모바일 청첩장 실시간 미리보기
+  - 우측: 기존 섹션 목록과 선택한 섹션 편집 패널
+  - 가능한 작업: 기존 conversation-flow 섹션 순서 변경, 표시/숨김, 메시지 추가/수정/삭제, 이미지/영상 경로 수정, 이미지 업로드
+- **링크 공유**
+  - 좌측: OG 공유 카드 형태의 미리보기
+  - 우측: 공유 제목, 설명, 이미지 편집
+
+사용자는 JSON이나 Dart 코드를 보지 않습니다. 내부 프로젝트 백업 파일은 export zip 안에만 포함됩니다.
+
+### 이미지 관리
+
+Builder에서 업로드한 이미지는 브라우저 메모리에 보관됩니다. `내보내기 ZIP`을 누르면 업로드된 파일이 다음 경로 규칙으로 zip에 포함됩니다.
+
+```text
+assets/images/generated/{section_id}_{index}.{ext}
+```
+
+이 경로는 `pubspec.yaml`의 Flutter assets에 등록되어 있습니다.
+
+### Export 결과
+
+`내보내기 ZIP`은 개발자가 repo에 반영할 파일을 포함합니다.
+
+```text
+wedding-export.zip
+  lib/config/wedding_config.dart
+  lib/repository/local_datasource.generated.dart
+  assets/images/generated/...
+  wedding_builder_project.json
+```
+
+`lib/config/wedding_config.dart`와 `lib/repository/local_datasource.generated.dart`는 Builder가 생성하는 파일입니다. Builder export를 적용하면 두 파일의 수동 수정 내용은 덮어써질 수 있습니다.
+
+### 개발자 적용 후 검증
+
+export zip을 repo 루트에 덮어쓴 뒤 아래 명령을 실행합니다.
+
+```bash
+flutter test
+flutter analyze
+dart run tool/generate_index_html.dart
+flutter build web --release
+```
+
+빌드가 성공하면 기존 GitHub Actions 배포 흐름을 그대로 사용할 수 있습니다.
+
 ## 시작하기
 
 ### Step 1. 이 저장소 Fork
