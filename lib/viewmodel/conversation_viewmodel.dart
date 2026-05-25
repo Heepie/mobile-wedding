@@ -26,6 +26,9 @@ class ConversationViewModel {
   /// Flag for immediate display mode
   bool _isShowImmediately = false;
 
+  /// Flag for pause state
+  bool _isPaused = false;
+
   ConversationViewModel(this._repository);
 
   //=== Getters for View ===
@@ -41,6 +44,9 @@ class ConversationViewModel {
 
   /// Whether immediate display mode is active
   bool get isShowImmediately => _isShowImmediately;
+
+  /// Whether playback is paused
+  bool get isPaused => _isPaused;
 
   //=== Methods for View ===
 
@@ -60,6 +66,11 @@ class ConversationViewModel {
 
       // Stop if reset() was called during the delay
       if (!_isStarted) return;
+
+      while (_isPaused) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        if (!_isStarted) return;
+      }
 
       // Remove previous TypingContent after delay (so it's visible on screen)
       if (_conversations.isNotEmpty) {
@@ -98,9 +109,18 @@ class ConversationViewModel {
     return _repository.getImagePathsForCache();
   }
 
+  void pause() {
+    _isPaused = true;
+  }
+
+  void resume() {
+    _isPaused = false;
+  }
+
   /// Resets conversation state
   void reset() {
     _isStarted = false;
+    _isPaused = false;
     _conversations.clear();
   }
 

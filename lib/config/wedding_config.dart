@@ -23,7 +23,8 @@ class WeddingConfig {
   static const String profileImage = 'assets/images/circle_profile.jpg';
 
   /// 프로필 사진 탭 시 보여줄 큰 사진
-  static const String profileTapImage = 'assets/images/main/wedding/wedding10.jpg';
+  static const String profileTapImage =
+      'assets/images/main/wedding/wedding10.jpg';
 
   /// 타이핑 중 표시 GIF
   static const String typingGif = 'assets/images/typing.gif';
@@ -51,8 +52,7 @@ class WeddingConfig {
   // ╚══════════════════════════════════════════════════════════╝
 
   /// 첫 인사 메시지
-  static const String inviteGreeting =
-      '안녕하세요! 철수, 영희 결혼식에 초대합니다 :)';
+  static const String inviteGreeting = '안녕하세요! 철수, 영희 결혼식에 초대합니다 :)';
 
   /// 웨딩 사진 (로컬)
   static const List<String> localWeddingImages = [
@@ -239,9 +239,17 @@ class WeddingConfig {
   static const String endingMessage =
       '철석같이 지킨 사랑의 약속\n수많은 날들을 함께하기로 한 이 날\n영원히 함께할 것을 맹세하며\n희망찬 새 출발을 축복해주세요';
 
+  /// 엔딩 메시지 표시 여부
+  static const bool showEndingSection = true;
+
   /// 하단 푸터 텍스트
-  static const String footerText =
-      'Developed by 철수\u{1F495}영희 with Flutter';
+  static const String footerText = 'Developed by 철수\u{1F495}영희 with Flutter';
+
+  /// 하단 푸터 버전 텍스트
+  static const String appVersion = 'ver 1.2.0';
+
+  /// 하단 푸터 표시 여부
+  static const bool showFooterSection = true;
 
   // ╔══════════════════════════════════════════════════════════╗
   // ║  9. 웹 공유 미리보기 (OG 태그)                             ║

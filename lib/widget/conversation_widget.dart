@@ -19,11 +19,29 @@ import 'package:mobile_wedding/widget/single_image.dart';
 class ConversationWidget extends StatefulWidget {
   final ConversationViewModel viewModel;
   final ScrollController scrollController;
+  final bool? showEnding;
+  final bool? showFooter;
+  final String? endingMessage;
+  final String? footerText;
+  final String? appVersion;
+  final String? profileImage;
+  final String? profileTapImage;
+  final String? senderDisplayName;
+  final List<String>? nameCharacters;
 
   const ConversationWidget({
     super.key,
     required this.viewModel,
     required this.scrollController,
+    this.showEnding,
+    this.showFooter,
+    this.endingMessage,
+    this.footerText,
+    this.appVersion,
+    this.profileImage,
+    this.profileTapImage,
+    this.senderDisplayName,
+    this.nameCharacters,
   });
 
   @override
@@ -49,7 +67,9 @@ class _ConversationWidgetState extends State<ConversationWidget> {
     if (!_isInitialized) {
       _isInitialized = true;
       _precacheImages();
-      widget.viewModel.startConversation();
+      if (!widget.viewModel.isShowImmediately) {
+        widget.viewModel.startConversation();
+      }
     }
   }
 
@@ -118,14 +138,16 @@ class _ConversationWidgetState extends State<ConversationWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final child = widget.viewModel.isShowImmediately
-        ? _buildImmediateList()
-        : _buildAnimatedList();
+    final child =
+        widget.viewModel.isShowImmediately
+            ? _buildImmediateList()
+            : _buildAnimatedList();
 
     return Padding(
-      padding: _hasEnded
-          ? EdgeInsetsDirectional.zero
-          : const EdgeInsetsDirectional.only(bottom: 200),
+      padding:
+          _hasEnded
+              ? EdgeInsetsDirectional.zero
+              : const EdgeInsetsDirectional.only(bottom: 200),
       child: child,
     );
   }
@@ -189,45 +211,78 @@ class _ConversationWidgetState extends State<ConversationWidget> {
         prevIsSameSender: prevIsSameSender,
         onMediaTap: _onMediaTap,
         onProfileTap: () => _onProfileTap(context),
+        profileImage: widget.profileImage,
+        profileTapImage: widget.profileTapImage,
+        senderDisplayName: widget.senderDisplayName,
       ),
     };
   }
 
+  TextSpan _endingSpan(String text) {
+    final chars = widget.nameCharacters ?? WeddingConfig.nameCharacters;
+    final styles = [
+      const TextStyle(fontSize: 30),
+      const TextStyle(fontSize: 50),
+    ];
+    final remaining = List<String>.from(chars);
+    final spans =
+        text.split('').map((word) {
+          final style = remaining.contains(word) ? styles[1] : styles[0];
+          remaining.remove(word);
+          return TextSpan(style: style, text: word);
+        }).toList();
+    spans.add(
+      const TextSpan(text: ' \u{2764}', style: TextStyle(fontSize: 30)),
+    );
+    return TextSpan(text: '', children: spans);
+  }
+
   Widget _buildEndWidgets() {
+    final showEnding =
+        widget.showEnding ?? WeddingConfig.showEndingSection;
+    final showFooter =
+        widget.showFooter ?? WeddingConfig.showFooterSection;
+    final endingMsg =
+        widget.endingMessage ?? WeddingConfig.endingMessage;
+    final footerTxt = widget.footerText ?? WeddingConfig.footerText;
+    final version = widget.appVersion ?? appVersion;
+
     return Column(
       children: [
-        Padding(
-          key: const ValueKey("endMessage"),
-          padding: const EdgeInsets.fromLTRB(12, 30, 12, 10),
-          child: Center(
-            child: SizedBox(
-              width: maxWidth,
-              height: 200,
-              child: AutoSizeText.rich(
-                spanFromString(
-                    WeddingConfig.endingMessage),
-                style: const TextStyle(fontSize: 50),
-                minFontSize: 20,
-                textAlign: TextAlign.center,
+        if (showEnding)
+          Padding(
+            key: const ValueKey("endMessage"),
+            padding: const EdgeInsets.fromLTRB(12, 30, 12, 10),
+            child: Center(
+              child: SizedBox(
+                width: maxWidth,
+                height: 200,
+                child: AutoSizeText.rich(
+                  _endingSpan(endingMsg),
+                  style: const TextStyle(fontSize: 50),
+                  minFontSize: 20,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ),
-        ),
         ScrollTopButton(scrollController: widget.scrollController),
-        const Padding(
-          padding: EdgeInsets.only(bottom: 2),
-          child: Text(
-            WeddingConfig.footerText,
-            style: TextStyle(fontStyle: FontStyle.italic),
+        if (showFooter) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text(
+              footerTxt,
+              style: const TextStyle(fontStyle: FontStyle.italic),
+            ),
           ),
-        ),
-        const SizedBox(
-          width: double.infinity,
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(bottom: 20, end: 16),
-            child: Text(appVersion, textAlign: TextAlign.end),
+          SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 20, end: 16),
+              child: Text(version, textAlign: TextAlign.end),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -250,7 +305,7 @@ class _ConversationWidgetState extends State<ConversationWidget> {
         initialIndex: 0,
         mediaList: [
           LocalImageContent(
-            path: WeddingConfig.profileTapImage,
+            path: widget.profileTapImage ?? WeddingConfig.profileTapImage,
             isWidthBigger: false,
             alignment: Alignment.bottomCenter,
           ),
@@ -282,15 +337,32 @@ class _MessageWidget extends StatelessWidget {
   final bool prevIsSameSender;
   final void Function(List<MediaContent> mediaList, int index)? onMediaTap;
   final VoidCallback? onProfileTap;
+  final String? profileImage;
+  final String? profileTapImage;
+  final String? senderDisplayName;
 
   const _MessageWidget({
     required this.message,
     required this.prevIsSameSender,
     this.onMediaTap,
     this.onProfileTap,
+    this.profileImage,
+    this.profileTapImage,
+    this.senderDisplayName,
   });
 
   bool get _isReceived => message.from == User.me;
+
+  ImageProvider _profileImageProvider(String path) {
+    final lower = path.toLowerCase();
+    if (lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        lower.startsWith('blob:') ||
+        lower.startsWith('data:')) {
+      return NetworkImage(path);
+    }
+    return AssetImage(path);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -319,10 +391,8 @@ class _MessageWidget extends StatelessWidget {
         backgroundImage:
             prevIsSameSender
                 ? null
-                : ResizeImage(
-                  AssetImage(WeddingConfig.profileImage),
-                  width: 160,
-                  height: 160,
+                : _profileImageProvider(
+                  profileImage ?? WeddingConfig.profileImage,
                 ),
         backgroundColor: prevIsSameSender ? backgroundColor : null,
       ),
@@ -337,7 +407,10 @@ class _MessageWidget extends StatelessWidget {
       crossAxisAlignment: alignment,
       children: [
         if (!prevIsSameSender && _isReceived)
-          Text(WeddingConfig.senderDisplayName, style: const TextStyle(fontSize: 14)),
+          Text(
+            senderDisplayName ?? WeddingConfig.senderDisplayName,
+            style: const TextStyle(fontSize: 14),
+          ),
         if (!prevIsSameSender && !_isReceived) const SizedBox(height: 12),
       ],
     );
