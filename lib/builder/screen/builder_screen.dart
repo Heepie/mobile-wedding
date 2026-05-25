@@ -681,6 +681,10 @@ class _BuilderScreenState extends State<BuilderScreen> {
                       child: Text('이미지'),
                     ),
                     DropdownMenuItem(
+                      value: InvitationMediaKind.remoteImage,
+                      child: Text('원격 이미지'),
+                    ),
+                    DropdownMenuItem(
                       value: InvitationMediaKind.video,
                       child: Text('비디오'),
                     ),
@@ -740,7 +744,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
             initialValue: media.path,
             decoration: InputDecoration(
               labelText:
-                  media.kind == InvitationMediaKind.video ? '영상 경로' : '이미지 경로',
+                  media.kind == InvitationMediaKind.video
+                      ? '영상 경로'
+                      : media.kind == InvitationMediaKind.remoteImage
+                      ? '이미지 URL'
+                      : '이미지 경로',
             ),
             onChanged:
                 (value) => _replaceContentMedia(
@@ -1120,7 +1128,12 @@ class _BuilderScreenState extends State<BuilderScreen> {
       itemIndex,
       content,
       mediaIndex,
-      _copyMedia(media, path: previewPath),
+      _copyMedia(
+        media,
+        kind: InvitationMediaKind.localImage,
+        path: previewPath,
+        thumbnailPath: null,
+      ),
       keepUploadedAsset: true,
     );
   }
@@ -1338,13 +1351,14 @@ class _BuilderScreenState extends State<BuilderScreen> {
 
   InvitationMedia _copyMedia(
     InvitationMedia media, {
+    InvitationMediaKind? kind,
     String? path,
     String? thumbnailPath,
     String? alignment,
   }) {
     return InvitationMedia(
       id: media.id,
-      kind: media.kind,
+      kind: kind ?? media.kind,
       path: path ?? media.path,
       thumbnailPath: thumbnailPath ?? media.thumbnailPath,
       isWidthBigger: media.isWidthBigger,
@@ -1363,6 +1377,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
       path:
           kind == InvitationMediaKind.video
               ? ''
+              : kind == InvitationMediaKind.remoteImage
+              ? 'https://example.com/image.jpg'
               : 'assets/images/generated/new_image.jpg',
       thumbnailPath: kind == InvitationMediaKind.video ? '' : null,
       isWidthBigger: media.isWidthBigger,
