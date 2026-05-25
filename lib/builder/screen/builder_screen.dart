@@ -1183,8 +1183,10 @@ class _BuilderScreenState extends State<BuilderScreen> {
     if (mediaIndex >= mediaList.length) {
       mediaList.add(media);
     } else {
-      if (!keepUploadedAsset) {
-        _discardUploadedAsset(mediaList[mediaIndex].id);
+      final current = mediaList[mediaIndex];
+      if (!keepUploadedAsset &&
+          (current.id != media.id || current.path != media.path)) {
+        _discardUploadedAsset(current.id);
       }
       mediaList[mediaIndex] = media;
     }
