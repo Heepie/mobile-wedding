@@ -77,6 +77,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/generated/
     - assets/images/main/
     - assets/images/main/wedding/
     - assets/images/detail/
