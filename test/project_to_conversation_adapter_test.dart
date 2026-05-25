@@ -1,0 +1,86 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_wedding/builder/adapter/project_to_conversation_adapter.dart';
+import 'package:mobile_wedding/builder/model/default_invitation_project.dart';
+import 'package:mobile_wedding/model/content.dart';
+import 'package:mobile_wedding/model/conversation.dart';
+import 'package:mobile_wedding/model/user.dart';
+import 'package:mobile_wedding/repository/local_datasource.dart';
+
+void main() {
+  test('default project adapter matches generated datasource conversation', () {
+    final project = buildDefaultInvitationProject();
+    final adapted = const ProjectToConversationAdapter().build(project);
+    final generated = LocalDataSource().getConversationList();
+
+    expect(adapted.map(_summary), generated.map(_summary));
+  });
+}
+
+String _summary(ConversationWithDelay item) {
+  return '${item.delayMs}:${_conversation(item.conversation)}';
+}
+
+String _conversation(Conversation conversation) {
+  return switch (conversation) {
+    Start() => 'start',
+    End() => 'end',
+    Message() =>
+      'message:${_user(conversation.from)}->${_user(conversation.to)}:'
+          '${_content(conversation.content)}',
+  };
+}
+
+String _user(User user) {
+  return switch (user) {
+    User.me => 'me',
+    User.you => 'you',
+  };
+}
+
+String _content(Content content) {
+  return switch (content) {
+    TextContent() => 'text:${content.text}',
+    RichTextContent() => 'rich:${content.text}',
+    CopyableTextContent() =>
+      'copyable:${content.description}='
+          '${content.copyableTextList.join('|')}',
+    CopyableTextListContent() =>
+      'copyableList:${content.title}:'
+          '${content.copyableTextList.map(_content).join(',')}',
+    LocalImageContent() => _media('local', content),
+    RemoteImageContent() => _media('remote', content),
+    VideoContent() => _video(content),
+    MediaListContent() =>
+      'mediaList:${content.mediaList.map(_mediaContent).join(',')}',
+    MapContent() =>
+      'map:${_mediaContent(content.image)}:${content.naverLink}:'
+          '${content.kakaoLink}',
+    TypingContent() => 'typing',
+  };
+}
+
+String _mediaContent(MediaContent content) {
+  return switch (content) {
+    LocalImageContent() => _media('local', content),
+    RemoteImageContent() => _media('remote', content),
+    VideoContent() => _video(content),
+  };
+}
+
+String _media(String kind, MediaContent content) {
+  return '$kind:${content.path}:wide=${content.isWidthBigger}:'
+      'align=${_alignment(content.alignment)}';
+}
+
+String _video(VideoContent content) {
+  return 'video:${content.path}:thumb=${content.thumbnailPath}:'
+      'wide=${content.isWidthBigger}:align=${_alignment(content.alignment)}';
+}
+
+String _alignment(Alignment alignment) {
+  if (alignment == Alignment.center) return 'center';
+  if (alignment == Alignment.topCenter) return 'topCenter';
+  if (alignment == Alignment.bottomCenter) return 'bottomCenter';
+  return alignment.toString();
+}
