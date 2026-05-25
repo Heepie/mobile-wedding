@@ -2,9 +2,19 @@ import 'package:mobile_wedding/builder/model/invitation_media.dart';
 import 'package:mobile_wedding/builder/model/invitation_project.dart';
 import 'package:mobile_wedding/builder/model/invitation_section.dart';
 import 'package:mobile_wedding/config/wedding_config.dart';
+import 'package:mobile_wedding/util/const.dart';
 
 /// Builds the editable builder project that matches the current default app.
 InvitationProject buildDefaultInvitationProject() {
+  final sections = [
+    _greetingGallerySection(),
+    _dateVenueMapSection(),
+    _accountSection(),
+    _groomHistorySection(),
+    _brideHistorySection(),
+    _attractionHobbySection(),
+    _finalPhotoSection(),
+  ];
   return InvitationProject(
     meta: InvitationMeta(
       appTitle: WeddingConfig.appTitle,
@@ -29,17 +39,216 @@ InvitationProject buildDefaultInvitationProject() {
     ),
     ending: InvitationEnding(
       message: WeddingConfig.endingMessage,
-      footerText: WeddingConfig.footerText,
+      visible: WeddingConfig.showEndingSection,
     ),
-    sections: [
-      _greetingGallerySection(),
-      _dateVenueMapSection(),
-      _accountSection(),
-      _groomHistorySection(),
-      _brideHistorySection(),
-      _attractionHobbySection(),
-      _finalPhotoSection(),
-    ],
+    footer: InvitationFooter(
+      footerText: WeddingConfig.footerText,
+      appVersion: appVersion,
+      visible: WeddingConfig.showFooterSection,
+    ),
+    contentItems: _defaultContentItems(sections),
+    sections: sections,
+  );
+}
+
+List<InvitationConversationItem> _defaultContentItems(
+  List<InvitationSection> sections,
+) {
+  return [
+    ..._greetingGalleryItems(sections[0]),
+    ..._dateVenueMapItems(sections[1]),
+    ..._accountItems(sections[2]),
+    ..._groomHistoryItems(sections[3]),
+    ..._brideHistoryItems(sections[4]),
+    ..._attractionHobbyItems(sections[5]),
+    ..._finalPhotoItems(sections[6]),
+  ];
+}
+
+List<InvitationConversationItem> _greetingGalleryItems(
+  InvitationSection section,
+) {
+  return [
+    ..._messageItems(section.messages),
+    if (section.media.isNotEmpty)
+      _item(
+        id: '${section.id}_media',
+        content: InvitationContentBlock(
+          kind: InvitationContentKind.mediaList,
+          media: section.media,
+        ),
+      ),
+  ];
+}
+
+List<InvitationConversationItem> _dateVenueMapItems(InvitationSection section) {
+  return [
+    ..._messageItems(section.messages),
+    if (section.media.isNotEmpty)
+      _item(
+        id: '${section.id}_map',
+        delayMs: 1500,
+        content: InvitationContentBlock(
+          kind: InvitationContentKind.map,
+          media: [section.media.first],
+          fields: section.fields,
+        ),
+      ),
+  ];
+}
+
+List<InvitationConversationItem> _accountItems(InvitationSection section) {
+  return [
+    ..._messageItems(section.messages),
+    _item(
+      id: '${section.id}_copyable',
+      content: InvitationContentBlock(
+        kind: InvitationContentKind.copyableTextList,
+        title: section.fields['copyableTitle'] ?? '',
+        copyableGroups: section.accountGroups,
+      ),
+    ),
+  ];
+}
+
+List<InvitationConversationItem> _groomHistoryItems(InvitationSection section) {
+  final messages = section.messages;
+  final beforeMedia = messages.length > 1 ? messages.take(2) : messages;
+  final afterMedia =
+      messages.length > 2 ? messages.skip(2) : const <InvitationMessage>[];
+
+  return [
+    ..._messageItems(beforeMedia),
+    if (section.media.isNotEmpty)
+      _item(
+        id: '${section.id}_media',
+        content: InvitationContentBlock(
+          kind: InvitationContentKind.mediaList,
+          media: section.media,
+        ),
+      ),
+    ..._messageItems(afterMedia),
+  ];
+}
+
+List<InvitationConversationItem> _brideHistoryItems(InvitationSection section) {
+  return [
+    _item(
+      id: '${section.id}_typing',
+      delayMs: 500,
+      content: const InvitationContentBlock(kind: InvitationContentKind.typing),
+    ),
+    if (section.media.isNotEmpty)
+      _item(
+        id: '${section.id}_media',
+        content: InvitationContentBlock(
+          kind: InvitationContentKind.mediaList,
+          media: section.media,
+        ),
+      ),
+    ..._messageItems(section.messages),
+  ];
+}
+
+List<InvitationConversationItem> _attractionHobbyItems(
+  InvitationSection section,
+) {
+  final messages = section.messages;
+  final beforeMedia = messages.length > 2 ? messages.take(3) : messages;
+  final afterMedia =
+      messages.length > 3 ? messages.skip(3) : const <InvitationMessage>[];
+
+  return [
+    ..._messageItems(beforeMedia),
+    if (section.media.isNotEmpty)
+      _item(
+        id: '${section.id}_media',
+        content: InvitationContentBlock(
+          kind: InvitationContentKind.mediaList,
+          media: section.media,
+        ),
+      ),
+    ..._messageItems(afterMedia),
+  ];
+}
+
+List<InvitationConversationItem> _finalPhotoItems(InvitationSection section) {
+  final message = section.messages.firstOrNull;
+  return [
+    if (message?.typingBefore == true && message?.typingDelayMs != null)
+      _item(
+        id: '${section.id}_typing',
+        delayMs: message!.typingDelayMs!,
+        content: const InvitationContentBlock(
+          kind: InvitationContentKind.typing,
+        ),
+      ),
+    if (section.media.isNotEmpty)
+      _item(
+        id: '${section.id}_media',
+        delayMs: message?.delayMs ?? 1000,
+        content: InvitationContentBlock(
+          kind: InvitationContentKind.mediaList,
+          media: [section.media.first],
+        ),
+      ),
+  ];
+}
+
+List<InvitationConversationItem> _messageItems(
+  Iterable<InvitationMessage> messages,
+) {
+  final items = <InvitationConversationItem>[];
+  for (final message in messages) {
+    if (message.typingBefore && message.typingDelayMs != null) {
+      items.add(
+        _item(
+          id: '${message.id}_typing',
+          delayMs: message.typingDelayMs!,
+          content: const InvitationContentBlock(
+            kind: InvitationContentKind.typing,
+          ),
+        ),
+      );
+    }
+    items.add(
+      _item(
+        id: message.id,
+        from:
+            message.sender == InvitationMessageSender.me
+                ? InvitationConversationUser.me
+                : InvitationConversationUser.you,
+        to:
+            message.sender == InvitationMessageSender.me
+                ? InvitationConversationUser.you
+                : InvitationConversationUser.me,
+        delayMs: message.delayMs,
+        content: InvitationContentBlock(
+          kind:
+              message.kind == InvitationMessageKind.richText
+                  ? InvitationContentKind.richText
+                  : InvitationContentKind.text,
+          text: message.text,
+        ),
+      ),
+    );
+  }
+  return items;
+}
+
+InvitationConversationItem _item({
+  required String id,
+  InvitationConversationUser from = InvitationConversationUser.me,
+  InvitationConversationUser to = InvitationConversationUser.you,
+  int delayMs = 1000,
+  required InvitationContentBlock content,
+}) {
+  return InvitationConversationItem(
+    id: id,
+    from: from,
+    to: to,
+    delayMs: delayMs,
+    content: content,
   );
 }
 

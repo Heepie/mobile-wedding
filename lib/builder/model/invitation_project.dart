@@ -115,19 +115,47 @@ class InvitationShare {
 
 class InvitationEnding {
   final String message;
-  final String footerText;
+  final bool visible;
 
-  const InvitationEnding({required this.message, required this.footerText});
+  const InvitationEnding({required this.message, this.visible = true});
 
   factory InvitationEnding.fromJson(Map<String, Object?> json) {
     return InvitationEnding(
       message: json['message']! as String,
-      footerText: json['footerText']! as String,
+      visible: json['visible'] as bool? ?? true,
     );
   }
 
   Map<String, Object?> toJson() {
-    return {'message': message, 'footerText': footerText};
+    return {'message': message, 'visible': visible};
+  }
+}
+
+class InvitationFooter {
+  final String footerText;
+  final String appVersion;
+  final bool visible;
+
+  const InvitationFooter({
+    required this.footerText,
+    required this.appVersion,
+    this.visible = true,
+  });
+
+  factory InvitationFooter.fromJson(Map<String, Object?> json) {
+    return InvitationFooter(
+      footerText: json['footerText']! as String,
+      appVersion: json['appVersion']! as String,
+      visible: json['visible'] as bool? ?? true,
+    );
+  }
+
+  Map<String, Object?> toJson() {
+    return {
+      'footerText': footerText,
+      'appVersion': appVersion,
+      'visible': visible,
+    };
   }
 }
 
@@ -135,26 +163,33 @@ class InvitationEnding {
 /// through forms and previews rather than JSON.
 class InvitationProject {
   final int schemaVersion;
+  final bool contentDriven;
   final InvitationMeta meta;
   final InvitationAnnouncement announcement;
   final InvitationProfile profile;
   final InvitationShare share;
   final InvitationEnding ending;
+  final InvitationFooter footer;
+  final List<InvitationConversationItem> contentItems;
   final List<InvitationSection> sections;
 
   const InvitationProject({
     this.schemaVersion = 1,
+    this.contentDriven = true,
     required this.meta,
     required this.announcement,
     required this.profile,
     required this.share,
     required this.ending,
+    required this.footer,
+    this.contentItems = const [],
     required this.sections,
   });
 
   factory InvitationProject.fromJson(Map<String, Object?> json) {
     return InvitationProject(
       schemaVersion: json['schemaVersion']! as int,
+      contentDriven: json['contentDriven'] as bool? ?? false,
       meta: InvitationMeta.fromJson(json['meta']! as Map<String, Object?>),
       announcement: InvitationAnnouncement.fromJson(
         json['announcement']! as Map<String, Object?>,
@@ -166,6 +201,19 @@ class InvitationProject {
       ending: InvitationEnding.fromJson(
         json['ending']! as Map<String, Object?>,
       ),
+      footer: InvitationFooter.fromJson(
+        (json['footer'] as Map<String, Object?>?) ??
+            {
+              'footerText':
+                  (json['ending']! as Map<String, Object?>)['footerText'] ?? '',
+              'appVersion': 'ver 1.2.0',
+            },
+      ),
+      contentItems:
+          (json['contentItems'] as List<Object?>? ?? [])
+              .cast<Map<String, Object?>>()
+              .map(InvitationConversationItem.fromJson)
+              .toList(),
       sections:
           (json['sections']! as List<Object?>)
               .cast<Map<String, Object?>>()
@@ -177,11 +225,14 @@ class InvitationProject {
   Map<String, Object?> toJson() {
     return {
       'schemaVersion': schemaVersion,
+      'contentDriven': contentDriven,
       'meta': meta.toJson(),
       'announcement': announcement.toJson(),
       'profile': profile.toJson(),
       'share': share.toJson(),
       'ending': ending.toJson(),
+      'footer': footer.toJson(),
+      'contentItems': contentItems.map((item) => item.toJson()).toList(),
       'sections': sections.map((section) => section.toJson()).toList(),
     };
   }

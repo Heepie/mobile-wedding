@@ -27,7 +27,6 @@ class _BuilderScreenState extends State<BuilderScreen> {
   BuilderTab _tab = BuilderTab.invitation;
   late InvitationProject _project = buildDefaultInvitationProject();
   final Map<String, UploadedAsset> _uploadedAssets = {};
-  final int _selectedSectionIndex = 0;
 
   @override
   void dispose() {
@@ -114,36 +113,50 @@ class _BuilderScreenState extends State<BuilderScreen> {
           ),
           const Divider(height: 32),
           _announcementEditor(),
+          const SizedBox(height: 12),
+          _contentSectionEditor(),
+          const SizedBox(height: 12),
           _endingEditor(),
-          const Divider(height: 32),
-          Text('Content', style: Theme.of(context).textTheme.titleMedium),
-          for (var i = 0; i < _contentSection.conversationItems.length; i++)
-            _conversationItemEditor(_contentSection, i),
-          TextButton.icon(
-            onPressed: () => _addConversationItem(_contentSection),
-            icon: const Icon(Icons.add_comment),
-            label: const Text('Content 추가'),
-          ),
+          const SizedBox(height: 12),
+          _footerEditor(),
         ],
       ),
     );
   }
 
   InvitationSection get _contentSection {
-    final sections = _project.sections;
-    return sections[_selectedSectionIndex.clamp(0, sections.length - 1)];
+    final base =
+        _project.sections.firstOrNull ??
+        const InvitationSection(
+          id: 'content',
+          kind: InvitationSectionKind.greetingGallery,
+          label: 'Content',
+        );
+    return _copySection(base, conversationItems: _project.contentItems);
   }
 
   Widget _announcementEditor() {
-    return ExpansionTile(
-      initiallyExpanded: true,
-      tilePadding: EdgeInsets.zero,
-      title: Text('첫 화면', style: Theme.of(context).textTheme.titleMedium),
+    return _sectionCard(
+      title: '안내 섹션',
+      icon: Icons.info_outline,
+      color: const Color(0xFFEAF4FF),
       children: [
+        TextFormField(
+          key: const ValueKey('app_title'),
+          initialValue: _project.meta.appTitle,
+          decoration: const InputDecoration(labelText: '앱 제목'),
+          onChanged: (value) => _updateMeta(appTitle: value),
+        ),
+        TextFormField(
+          key: const ValueKey('announcement_date_venue'),
+          initialValue: _project.announcement.dateVenue,
+          decoration: const InputDecoration(labelText: '날짜/장소 안내'),
+          onChanged: (value) => _updateAnnouncement(dateVenue: value),
+        ),
         TextFormField(
           key: const ValueKey('announcement_intro_image'),
           initialValue: _project.announcement.introImage,
-          decoration: const InputDecoration(labelText: '첫 화면 이미지'),
+          decoration: const InputDecoration(labelText: '대표 이미지 경로'),
           onChanged: (value) => _updateAnnouncement(introImage: value),
         ),
         Align(
@@ -158,10 +171,39 @@ class _BuilderScreenState extends State<BuilderScreen> {
     );
   }
 
+  Widget _contentSectionEditor() {
+    final section = _contentSection;
+    return _sectionCard(
+      title: 'Content 섹션',
+      icon: Icons.view_agenda_outlined,
+      color: const Color(0xFFFFF4E2),
+      trailing: FilledButton.icon(
+        onPressed: () => _addConversationItem(section),
+        icon: const Icon(Icons.add),
+        label: const Text('Content 추가'),
+      ),
+      children: [
+        if (section.conversationItems.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Text('표시할 Content가 없습니다.'),
+          )
+        else
+          for (var i = 0; i < section.conversationItems.length; i++)
+            _conversationItemEditor(section, i),
+      ],
+    );
+  }
+
   Widget _endingEditor() {
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      title: Text('엔딩', style: Theme.of(context).textTheme.titleMedium),
+    return _sectionCard(
+      title: '엔딩 섹션',
+      icon: Icons.favorite_border,
+      color: const Color(0xFFFFEAF1),
+      trailing: Switch(
+        value: _project.ending.visible,
+        onChanged: (value) => _updateEnding(visible: value),
+      ),
       children: [
         TextFormField(
           key: const ValueKey('ending_message'),
@@ -175,17 +217,89 @@ class _BuilderScreenState extends State<BuilderScreen> {
     );
   }
 
-  Widget _conversationItemEditor(InvitationSection section, int index) {
-    final item = section.conversationItems[index];
+  Widget _footerEditor() {
+    return _sectionCard(
+      title: 'Footer 섹션',
+      icon: Icons.notes_outlined,
+      color: const Color(0xFFEAF7EC),
+      trailing: Switch(
+        value: _project.footer.visible,
+        onChanged: (value) => _updateFooter(visible: value),
+      ),
+      children: [
+        TextFormField(
+          key: const ValueKey('footer_text'),
+          initialValue: _project.footer.footerText,
+          decoration: const InputDecoration(labelText: 'Footer 문구'),
+          onChanged: (value) => _updateFooter(footerText: value),
+        ),
+        TextFormField(
+          key: const ValueKey('app_version'),
+          initialValue: _project.footer.appVersion,
+          decoration: const InputDecoration(labelText: '앱 버전'),
+          onChanged: (value) => _updateFooter(appVersion: value),
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionCard({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required List<Widget> children,
+    Widget? trailing,
+  }) {
     return Card(
+      color: color,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: Padding(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Expanded(child: Text(item.content.kind.name)),
+                Icon(icon, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (trailing != null) trailing,
+              ],
+            ),
+            const SizedBox(height: 8),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _conversationItemEditor(InvitationSection section, int index) {
+    final item = section.conversationItems[index];
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(top: 10),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Content ${index + 1} · ${_contentTypeLabel(item.content.kind)}',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
                 IconButton(
                   tooltip: '삭제',
                   onPressed: () => _removeConversationItem(section, index),
@@ -204,7 +318,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                             .map(
                               (user) => DropdownMenuItem(
                                 value: user,
-                                child: Text(user.name),
+                                child: Text(_userLabel(user)),
                               ),
                             )
                             .toList(),
@@ -226,7 +340,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                             .map(
                               (user) => DropdownMenuItem(
                                 value: user,
-                                child: Text(user.name),
+                                child: Text(_userLabel(user)),
                               ),
                             )
                             .toList(),
@@ -245,7 +359,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                       .map(
                         (kind) => DropdownMenuItem(
                           value: kind,
-                          child: Text(kind.name),
+                          child: Text(_contentTypeLabel(kind)),
                         ),
                       )
                       .toList(),
@@ -441,15 +555,29 @@ class _BuilderScreenState extends State<BuilderScreen> {
         ),
         TextFormField(
           key: ValueKey('copy_list_${section.id}_$itemIndex'),
-          initialValue: content.copyableTexts.join('\n'),
+          initialValue:
+              content.copyableGroups.isNotEmpty
+                  ? _formatCopyableGroups(content.copyableGroups)
+                  : content.copyableTexts.join('\n'),
           minLines: 1,
-          maxLines: 4,
-          decoration: const InputDecoration(labelText: '항목'),
+          maxLines: 8,
+          decoration: const InputDecoration(
+            labelText: '항목',
+            helperText: '첫 줄은 라벨, 다음 줄부터 복사할 내용입니다. 여러 묶음은 --- 로 구분합니다.',
+          ),
           onChanged:
               (value) => _updateConversationContent(
                 section,
                 itemIndex,
-                _copyContent(content, copyableTexts: _splitLines(value)),
+                _copyContent(
+                  content,
+                  copyableTexts:
+                      content.copyableGroups.isEmpty ? _splitLines(value) : [],
+                  copyableGroups:
+                      content.copyableGroups.isEmpty
+                          ? const []
+                          : _parseCopyableGroups(value),
+                ),
               ),
         ),
       ],
@@ -664,6 +792,49 @@ class _BuilderScreenState extends State<BuilderScreen> {
     );
   }
 
+  String _contentTypeLabel(InvitationContentKind kind) {
+    return switch (kind) {
+      InvitationContentKind.text => '텍스트',
+      InvitationContentKind.richText => '강조 텍스트',
+      InvitationContentKind.mediaList => '이미지/영상 목록',
+      InvitationContentKind.map => '지도',
+      InvitationContentKind.copyableText => '복사 텍스트',
+      InvitationContentKind.copyableTextList => '복사 목록',
+      InvitationContentKind.video => '비디오',
+      InvitationContentKind.typing => '타이핑 표시',
+    };
+  }
+
+  String _userLabel(InvitationConversationUser user) {
+    return switch (user) {
+      InvitationConversationUser.me => '우리',
+      InvitationConversationUser.you => '하객',
+    };
+  }
+
+  String _formatCopyableGroups(List<InvitationAccountGroup> groups) {
+    return groups
+        .map((group) => [group.label, ...group.accounts].join('\n'))
+        .join('\n---\n');
+  }
+
+  List<InvitationAccountGroup> _parseCopyableGroups(String value) {
+    final groups = <InvitationAccountGroup>[];
+    final chunks = value.split(RegExp(r'\n\s*---\s*\n'));
+    for (var i = 0; i < chunks.length; i++) {
+      final lines = _splitLines(chunks[i]);
+      if (lines.isEmpty) continue;
+      groups.add(
+        InvitationAccountGroup(
+          id: 'copyable_group_${i + 1}',
+          label: lines.first,
+          accounts: lines.skip(1).toList(),
+        ),
+      );
+    }
+    return groups;
+  }
+
   Widget _shareEditor() {
     return Card(
       margin: const EdgeInsets.fromLTRB(0, 24, 24, 24),
@@ -713,9 +884,9 @@ class _BuilderScreenState extends State<BuilderScreen> {
   }
 
   void _replaceSelectedSection(InvitationSection section) {
-    final sections = [..._project.sections];
-    sections[_selectedSectionIndex] = section;
-    setState(() => _project = _copyProject(sections: sections));
+    setState(() {
+      _project = _copyProject(contentItems: section.conversationItems);
+    });
   }
 
   Future<void> _pickAnnouncementImage() async {
@@ -963,6 +1134,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
 
   void _updateAnnouncement({
     String? introImage,
+    String? dateVenue,
     bool keepUploadedAsset = false,
   }) {
     if (introImage != null && !keepUploadedAsset) {
@@ -974,18 +1146,43 @@ class _BuilderScreenState extends State<BuilderScreen> {
           groomName: _project.announcement.groomName,
           brideName: _project.announcement.brideName,
           introImage: introImage ?? _project.announcement.introImage,
-          dateVenue: _project.announcement.dateVenue,
+          dateVenue: dateVenue ?? _project.announcement.dateVenue,
         ),
       );
     });
   }
 
-  void _updateEnding({String? message}) {
+  void _updateMeta({String? appTitle}) {
+    setState(() {
+      _project = _copyProject(
+        meta: InvitationMeta(
+          appTitle: appTitle ?? _project.meta.appTitle,
+          nameCharacters: _project.meta.nameCharacters,
+          senderDisplayName: _project.meta.senderDisplayName,
+          typingGif: _project.meta.typingGif,
+        ),
+      );
+    });
+  }
+
+  void _updateEnding({String? message, bool? visible}) {
     setState(() {
       _project = _copyProject(
         ending: InvitationEnding(
           message: message ?? _project.ending.message,
-          footerText: _project.ending.footerText,
+          visible: visible ?? _project.ending.visible,
+        ),
+      );
+    });
+  }
+
+  void _updateFooter({String? footerText, String? appVersion, bool? visible}) {
+    setState(() {
+      _project = _copyProject(
+        footer: InvitationFooter(
+          footerText: footerText ?? _project.footer.footerText,
+          appVersion: appVersion ?? _project.footer.appVersion,
+          visible: visible ?? _project.footer.visible,
         ),
       );
     });
@@ -1012,18 +1209,24 @@ class _BuilderScreenState extends State<BuilderScreen> {
   }
 
   InvitationProject _copyProject({
+    InvitationMeta? meta,
     InvitationAnnouncement? announcement,
     InvitationShare? share,
     InvitationEnding? ending,
+    InvitationFooter? footer,
+    List<InvitationConversationItem>? contentItems,
     List<InvitationSection>? sections,
   }) {
     return InvitationProject(
       schemaVersion: _project.schemaVersion,
-      meta: _project.meta,
+      contentDriven: _project.contentDriven,
+      meta: meta ?? _project.meta,
       announcement: announcement ?? _project.announcement,
       profile: _project.profile,
       share: share ?? _project.share,
       ending: ending ?? _project.ending,
+      footer: footer ?? _project.footer,
+      contentItems: contentItems ?? _project.contentItems,
       sections: sections ?? _project.sections,
     );
   }
@@ -1117,6 +1320,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
     String? title,
     String? description,
     List<String>? copyableTexts,
+    List<InvitationAccountGroup>? copyableGroups,
     List<InvitationMedia>? media,
     Map<String, String>? fields,
   }) {
@@ -1126,6 +1330,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
       title: title ?? content.title,
       description: description ?? content.description,
       copyableTexts: copyableTexts ?? content.copyableTexts,
+      copyableGroups: copyableGroups ?? content.copyableGroups,
       media: media ?? content.media,
       fields: fields ?? content.fields,
     );

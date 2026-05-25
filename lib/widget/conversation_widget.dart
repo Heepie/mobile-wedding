@@ -200,37 +200,40 @@ class _ConversationWidgetState extends State<ConversationWidget> {
   Widget _buildEndWidgets() {
     return Column(
       children: [
-        Padding(
-          key: const ValueKey("endMessage"),
-          padding: const EdgeInsets.fromLTRB(12, 30, 12, 10),
-          child: Center(
-            child: SizedBox(
-              width: maxWidth,
-              height: 200,
-              child: AutoSizeText.rich(
-                spanFromString(WeddingConfig.endingMessage),
-                style: const TextStyle(fontSize: 50),
-                minFontSize: 20,
-                textAlign: TextAlign.center,
+        if (WeddingConfig.showEndingSection)
+          Padding(
+            key: const ValueKey("endMessage"),
+            padding: const EdgeInsets.fromLTRB(12, 30, 12, 10),
+            child: Center(
+              child: SizedBox(
+                width: maxWidth,
+                height: 200,
+                child: AutoSizeText.rich(
+                  spanFromString(WeddingConfig.endingMessage),
+                  style: const TextStyle(fontSize: 50),
+                  minFontSize: 20,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ),
-        ),
         ScrollTopButton(scrollController: widget.scrollController),
-        const Padding(
-          padding: EdgeInsets.only(bottom: 2),
-          child: Text(
-            WeddingConfig.footerText,
-            style: TextStyle(fontStyle: FontStyle.italic),
+        if (WeddingConfig.showFooterSection) ...[
+          const Padding(
+            padding: EdgeInsets.only(bottom: 2),
+            child: Text(
+              WeddingConfig.footerText,
+              style: TextStyle(fontStyle: FontStyle.italic),
+            ),
           ),
-        ),
-        const SizedBox(
-          width: double.infinity,
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(bottom: 20, end: 16),
-            child: Text(appVersion, textAlign: TextAlign.end),
+          const SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(bottom: 20, end: 16),
+              child: Text(appVersion, textAlign: TextAlign.end),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

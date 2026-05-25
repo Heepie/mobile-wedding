@@ -34,6 +34,7 @@ class InvitationContentBlock {
   final String title;
   final String description;
   final List<String> copyableTexts;
+  final List<InvitationAccountGroup> copyableGroups;
   final List<InvitationMedia> media;
   final Map<String, String> fields;
 
@@ -43,6 +44,7 @@ class InvitationContentBlock {
     this.title = '',
     this.description = '',
     this.copyableTexts = const [],
+    this.copyableGroups = const [],
     this.media = const [],
     this.fields = const {},
   });
@@ -59,6 +61,11 @@ class InvitationContentBlock {
       description: json['description'] as String? ?? '',
       copyableTexts:
           (json['copyableTexts'] as List<Object?>? ?? []).cast<String>(),
+      copyableGroups:
+          (json['copyableGroups'] as List<Object?>? ?? [])
+              .cast<Map<String, Object?>>()
+              .map(InvitationAccountGroup.fromJson)
+              .toList(),
       media:
           (json['media'] as List<Object?>? ?? [])
               .cast<Map<String, Object?>>()
@@ -75,6 +82,7 @@ class InvitationContentBlock {
       'title': title,
       'description': description,
       'copyableTexts': copyableTexts,
+      'copyableGroups': copyableGroups.map((group) => group.toJson()).toList(),
       'media': media.map((media) => media.toJson()).toList(),
       'fields': fields,
     };

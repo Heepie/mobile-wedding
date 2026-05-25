@@ -12,22 +12,20 @@ const double widthSmallerRatio = 2 / 3;
 
 const Color backgroundColor = Color.fromARGB(255, 255, 251, 243);
 
-const String appVersion = 'ver 1.2.0';
+const String appVersion = WeddingConfig.appVersion;
 
 const Color sendMessageColor = Color(0xFF67dc6f);
 
 TextSpan spanFromString(String text) {
-  final styles = [
-    const TextStyle(fontSize: 30),
-    const TextStyle(fontSize: 50),
-  ];
+  final styles = [const TextStyle(fontSize: 30), const TextStyle(fontSize: 50)];
   final targetWord = List<String>.from(WeddingConfig.nameCharacters);
 
-  final spans = text.split('').map((word) {
-    final style = targetWord.contains(word) ? styles[1] : styles[0];
-    targetWord.remove(word);
-    return TextSpan(style: style, text: word);
-  }).toList();
+  final spans =
+      text.split('').map((word) {
+        final style = targetWord.contains(word) ? styles[1] : styles[0];
+        targetWord.remove(word);
+        return TextSpan(style: style, text: word);
+      }).toList();
 
   spans.add(const TextSpan(text: " \u{2764}", style: TextStyle(fontSize: 30)));
   return TextSpan(text: '', children: spans);

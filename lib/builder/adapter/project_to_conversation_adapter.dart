@@ -14,9 +14,13 @@ class ProjectToConversationAdapter {
   List<ConversationWithDelay> build(InvitationProject project) {
     final conversations = <ConversationWithDelay>[];
 
-    for (final section in project.sections) {
-      if (!section.enabled) continue;
-      conversations.addAll(_buildSection(section));
+    if (project.contentDriven) {
+      conversations.addAll(_buildConversationItems(project.contentItems));
+    } else {
+      for (final section in project.sections) {
+        if (!section.enabled) continue;
+        conversations.addAll(_buildSection(section));
+      }
     }
 
     conversations.add(End().addDelay(_endDelay(project)));
@@ -246,14 +250,23 @@ class ProjectToConversationAdapter {
       InvitationContentKind.copyableTextList => CopyableTextListContent(
         title: content.title,
         copyableTextList:
-            content.copyableTexts
-                .map(
-                  (text) => CopyableTextContent(
-                    description: text,
-                    copyableTextList: [text],
-                  ),
-                )
-                .toList(),
+            content.copyableGroups.isNotEmpty
+                ? content.copyableGroups
+                    .map(
+                      (group) => CopyableTextContent(
+                        description: group.label,
+                        copyableTextList: group.accounts,
+                      ),
+                    )
+                    .toList()
+                : content.copyableTexts
+                    .map(
+                      (text) => CopyableTextContent(
+                        description: text,
+                        copyableTextList: [text],
+                      ),
+                    )
+                    .toList(),
       ),
       InvitationContentKind.video => _toVideoContent(content),
       InvitationContentKind.typing => TypingContent(),

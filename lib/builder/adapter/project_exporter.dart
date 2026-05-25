@@ -171,7 +171,10 @@ class WeddingConfig {
   static const String hobbyReaction = ${_s(_messageText(attraction, 3))};
 
   static const String endingMessage = ${_s(project.ending.message)};
-  static const String footerText = ${_s(project.ending.footerText)};
+  static const bool showEndingSection = ${project.ending.visible};
+  static const String footerText = ${_s(project.footer.footerText)};
+  static const String appVersion = ${_s(project.footer.appVersion)};
+  static const bool showFooterSection = ${project.footer.visible};
 
   static const String ogTitle = ${_s(project.share.ogTitle)};
   static const String ogDescription = ${_s(project.share.ogDescription)};
@@ -198,6 +201,7 @@ class WeddingConfig {
 
     return InvitationProject(
       schemaVersion: project.schemaVersion,
+      contentDriven: project.contentDriven,
       meta: project.meta,
       announcement: InvitationAnnouncement(
         groomName: project.announcement.groomName,
@@ -216,6 +220,11 @@ class WeddingConfig {
             project.share.ogImage,
       ),
       ending: project.ending,
+      footer: project.footer,
+      contentItems:
+          project.contentItems.map((item) {
+            return _conversationItemForExport(item, assetsByMediaId);
+          }).toList(),
       sections:
           project.sections.map((section) {
             return InvitationSection(
@@ -232,31 +241,39 @@ class WeddingConfig {
                   }).toList(),
               conversationItems:
                   section.conversationItems.map((item) {
-                    return InvitationConversationItem(
-                      id: item.id,
-                      from: item.from,
-                      to: item.to,
-                      delayMs: item.delayMs,
-                      content: InvitationContentBlock(
-                        kind: item.content.kind,
-                        text: item.content.text,
-                        title: item.content.title,
-                        description: item.content.description,
-                        copyableTexts: item.content.copyableTexts,
-                        media:
-                            item.content.media.map((media) {
-                              final asset = assetsByMediaId[media.id];
-                              if (asset == null) return media;
-                              return _mediaForExport(media, asset);
-                            }).toList(),
-                        fields: item.content.fields,
-                      ),
-                    );
+                    return _conversationItemForExport(item, assetsByMediaId);
                   }).toList(),
               fields: section.fields,
               accountGroups: section.accountGroups,
             );
           }).toList(),
+    );
+  }
+
+  InvitationConversationItem _conversationItemForExport(
+    InvitationConversationItem item,
+    Map<String, UploadedAsset> assetsByMediaId,
+  ) {
+    return InvitationConversationItem(
+      id: item.id,
+      from: item.from,
+      to: item.to,
+      delayMs: item.delayMs,
+      content: InvitationContentBlock(
+        kind: item.content.kind,
+        text: item.content.text,
+        title: item.content.title,
+        description: item.content.description,
+        copyableTexts: item.content.copyableTexts,
+        copyableGroups: item.content.copyableGroups,
+        media:
+            item.content.media.map((media) {
+              final asset = assetsByMediaId[media.id];
+              if (asset == null) return media;
+              return _mediaForExport(media, asset);
+            }).toList(),
+        fields: item.content.fields,
+      ),
     );
   }
 

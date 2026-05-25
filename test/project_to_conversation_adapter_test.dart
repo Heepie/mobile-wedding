@@ -116,6 +116,8 @@ InvitationProject _replaceSection(
     profile: project.profile,
     share: project.share,
     ending: project.ending,
+    footer: project.footer,
+    contentItems: project.contentItems,
     sections:
         project.sections
             .map(
