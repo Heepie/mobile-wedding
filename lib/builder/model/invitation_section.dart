@@ -15,6 +15,114 @@ enum InvitationMessageSender { me, you }
 
 enum InvitationMessageKind { text, richText }
 
+enum InvitationConversationUser { me, you }
+
+enum InvitationContentKind {
+  text,
+  richText,
+  mediaList,
+  map,
+  copyableText,
+  copyableTextList,
+  video,
+  typing,
+}
+
+class InvitationContentBlock {
+  final InvitationContentKind kind;
+  final String text;
+  final String title;
+  final String description;
+  final List<String> copyableTexts;
+  final List<InvitationMedia> media;
+  final Map<String, String> fields;
+
+  const InvitationContentBlock({
+    required this.kind,
+    this.text = '',
+    this.title = '',
+    this.description = '',
+    this.copyableTexts = const [],
+    this.media = const [],
+    this.fields = const {},
+  });
+
+  factory InvitationContentBlock.text(String text) {
+    return InvitationContentBlock(kind: InvitationContentKind.text, text: text);
+  }
+
+  factory InvitationContentBlock.fromJson(Map<String, Object?> json) {
+    return InvitationContentBlock(
+      kind: InvitationContentKind.values.byName(json['kind']! as String),
+      text: json['text'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      copyableTexts:
+          (json['copyableTexts'] as List<Object?>? ?? []).cast<String>(),
+      media:
+          (json['media'] as List<Object?>? ?? [])
+              .cast<Map<String, Object?>>()
+              .map(InvitationMedia.fromJson)
+              .toList(),
+      fields: (json['fields'] as Map<String, Object?>? ?? {}).cast(),
+    );
+  }
+
+  Map<String, Object?> toJson() {
+    return {
+      'kind': kind.name,
+      'text': text,
+      'title': title,
+      'description': description,
+      'copyableTexts': copyableTexts,
+      'media': media.map((media) => media.toJson()).toList(),
+      'fields': fields,
+    };
+  }
+}
+
+class InvitationConversationItem {
+  final String id;
+  final InvitationConversationUser from;
+  final InvitationConversationUser to;
+  final int delayMs;
+  final InvitationContentBlock content;
+
+  const InvitationConversationItem({
+    required this.id,
+    this.from = InvitationConversationUser.me,
+    this.to = InvitationConversationUser.you,
+    this.delayMs = 1000,
+    required this.content,
+  });
+
+  factory InvitationConversationItem.fromJson(Map<String, Object?> json) {
+    return InvitationConversationItem(
+      id: json['id']! as String,
+      from: InvitationConversationUser.values.byName(
+        json['from'] as String? ?? InvitationConversationUser.me.name,
+      ),
+      to: InvitationConversationUser.values.byName(
+        json['to'] as String? ?? InvitationConversationUser.you.name,
+      ),
+      delayMs: json['delayMs'] as int? ?? 1000,
+      content: InvitationContentBlock.fromJson(
+        json['content']! as Map<String, Object?>,
+      ),
+    );
+  }
+
+  Map<String, Object?> toJson() {
+    return {
+      'id': id,
+      'from': from.name,
+      'to': to.name,
+      'delayMs': delayMs,
+      'content': content.toJson(),
+    };
+  }
+}
+
 class InvitationMessage {
   final String id;
   final InvitationMessageSender sender;
@@ -92,6 +200,7 @@ class InvitationSection {
   final bool enabled;
   final List<InvitationMessage> messages;
   final List<InvitationMedia> media;
+  final List<InvitationConversationItem> conversationItems;
   final Map<String, String> fields;
   final List<InvitationAccountGroup> accountGroups;
 
@@ -102,6 +211,7 @@ class InvitationSection {
     this.enabled = true,
     this.messages = const [],
     this.media = const [],
+    this.conversationItems = const [],
     this.fields = const {},
     this.accountGroups = const [],
   });
@@ -122,6 +232,11 @@ class InvitationSection {
               .cast<Map<String, Object?>>()
               .map(InvitationMedia.fromJson)
               .toList(),
+      conversationItems:
+          (json['conversationItems'] as List<Object?>? ?? [])
+              .cast<Map<String, Object?>>()
+              .map(InvitationConversationItem.fromJson)
+              .toList(),
       fields: (json['fields'] as Map<String, Object?>? ?? {}).cast(),
       accountGroups:
           (json['accountGroups'] as List<Object?>? ?? [])
@@ -139,6 +254,8 @@ class InvitationSection {
       'enabled': enabled,
       'messages': messages.map((message) => message.toJson()).toList(),
       'media': media.map((media) => media.toJson()).toList(),
+      'conversationItems':
+          conversationItems.map((item) => item.toJson()).toList(),
       'fields': fields,
       'accountGroups': accountGroups.map((group) => group.toJson()).toList(),
     };

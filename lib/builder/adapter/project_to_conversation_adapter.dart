@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:mobile_wedding/builder/model/invitation_media.dart';
 import 'package:mobile_wedding/builder/model/invitation_project.dart';
 import 'package:mobile_wedding/builder/model/invitation_section.dart';
@@ -23,7 +24,7 @@ class ProjectToConversationAdapter {
   }
 
   List<ConversationWithDelay> _buildSection(InvitationSection section) {
-    return switch (section.kind) {
+    final defaultConversations = switch (section.kind) {
       InvitationSectionKind.greetingGallery => _buildGreetingGallery(section),
       InvitationSectionKind.dateVenueMap => _buildDateVenueMap(section),
       InvitationSectionKind.account => _buildAccount(section),
@@ -32,6 +33,23 @@ class ProjectToConversationAdapter {
       InvitationSectionKind.attractionHobby => _buildAttractionHobby(section),
       InvitationSectionKind.finalPhoto => _buildFinalPhoto(section),
     };
+    return [
+      ...defaultConversations,
+      ..._buildConversationItems(section.conversationItems),
+    ];
+  }
+
+  List<ConversationWithDelay> _buildConversationItems(
+    Iterable<InvitationConversationItem> items,
+  ) {
+    return [
+      for (final item in items)
+        Message(
+          from: _conversationUser(item.from),
+          to: _conversationUser(item.to),
+          content: _contentBlock(item.content),
+        ).addDelay(item.delayMs),
+    ];
   }
 
   List<ConversationWithDelay> _buildGreetingGallery(InvitationSection section) {
@@ -202,8 +220,66 @@ class ProjectToConversationAdapter {
     };
   }
 
+  User _conversationUser(InvitationConversationUser user) {
+    return switch (user) {
+      InvitationConversationUser.me => User.me,
+      InvitationConversationUser.you => User.you,
+    };
+  }
+
+  Content _contentBlock(InvitationContentBlock content) {
+    return switch (content.kind) {
+      InvitationContentKind.text => TextContent(text: content.text),
+      InvitationContentKind.richText => RichTextContent(text: content.text),
+      InvitationContentKind.mediaList => MediaListContent(
+        mediaList: _toMediaList(content.media),
+      ),
+      InvitationContentKind.map => MapContent(
+        image: _toFirstMedia(content.media),
+        naverLink: content.fields['naverMapLink'] ?? '',
+        kakaoLink: content.fields['kakaoMapLink'] ?? '',
+      ),
+      InvitationContentKind.copyableText => CopyableTextContent(
+        description: content.description,
+        copyableTextList: content.copyableTexts,
+      ),
+      InvitationContentKind.copyableTextList => CopyableTextListContent(
+        title: content.title,
+        copyableTextList:
+            content.copyableTexts
+                .map(
+                  (text) => CopyableTextContent(
+                    description: text,
+                    copyableTextList: [text],
+                  ),
+                )
+                .toList(),
+      ),
+      InvitationContentKind.video => _toVideoContent(content),
+      InvitationContentKind.typing => TypingContent(),
+    };
+  }
+
   List<MediaContent> _toMediaList(List<InvitationMedia> media) {
     return media.map(_toMedia).toList();
+  }
+
+  MediaContent _toFirstMedia(List<InvitationMedia> media) {
+    if (media.isEmpty) {
+      return LocalImageContent(path: '', isWidthBigger: true);
+    }
+    return _toMedia(media.first);
+  }
+
+  VideoContent _toVideoContent(InvitationContentBlock content) {
+    final media = content.media.firstOrNull;
+    return VideoContent(
+      path: media?.path ?? content.text,
+      thumbnailPath:
+          media?.thumbnailPath ?? content.fields['thumbnailPath'] ?? '',
+      isWidthBigger: media?.isWidthBigger ?? true,
+      alignment: media?.flutterAlignment ?? Alignment.center,
+    );
   }
 
   MediaContent _toMedia(InvitationMedia media) {

@@ -212,19 +212,46 @@ class WeddingConfig {
                   section.media.map((media) {
                     final asset = assetsByMediaId[media.id];
                     if (asset == null) return media;
-                    return InvitationMedia(
-                      id: media.id,
-                      kind: media.kind,
-                      path: asset.exportPath,
-                      thumbnailPath: media.thumbnailPath,
-                      isWidthBigger: media.isWidthBigger,
-                      alignment: media.alignment,
+                    return _mediaForExport(media, asset);
+                  }).toList(),
+              conversationItems:
+                  section.conversationItems.map((item) {
+                    return InvitationConversationItem(
+                      id: item.id,
+                      from: item.from,
+                      to: item.to,
+                      delayMs: item.delayMs,
+                      content: InvitationContentBlock(
+                        kind: item.content.kind,
+                        text: item.content.text,
+                        title: item.content.title,
+                        description: item.content.description,
+                        copyableTexts: item.content.copyableTexts,
+                        media:
+                            item.content.media.map((media) {
+                              final asset = assetsByMediaId[media.id];
+                              if (asset == null) return media;
+                              return _mediaForExport(media, asset);
+                            }).toList(),
+                        fields: item.content.fields,
+                      ),
                     );
                   }).toList(),
               fields: section.fields,
               accountGroups: section.accountGroups,
             );
           }).toList(),
+    );
+  }
+
+  InvitationMedia _mediaForExport(InvitationMedia media, UploadedAsset asset) {
+    return InvitationMedia(
+      id: media.id,
+      kind: media.kind,
+      path: asset.exportPath,
+      thumbnailPath: media.thumbnailPath,
+      isWidthBigger: media.isWidthBigger,
+      alignment: media.alignment,
     );
   }
 

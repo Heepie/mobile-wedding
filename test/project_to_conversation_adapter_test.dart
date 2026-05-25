@@ -57,6 +57,52 @@ void main() {
 
     expect(mediaList.mediaList.single, isA<RemoteImageContent>());
   });
+
+  test('adapter appends builder conversation content items', () {
+    final original = buildDefaultInvitationProject();
+    final section = original.sections.first;
+    final project = _replaceSection(
+      original,
+      InvitationSection(
+        id: section.id,
+        kind: section.kind,
+        label: section.label,
+        enabled: section.enabled,
+        messages: section.messages,
+        media: section.media,
+        conversationItems: const [
+          InvitationConversationItem(
+            id: 'custom_text',
+            from: InvitationConversationUser.you,
+            to: InvitationConversationUser.me,
+            delayMs: 321,
+            content: InvitationContentBlock(
+              kind: InvitationContentKind.text,
+              text: '추가 질문',
+            ),
+          ),
+          InvitationConversationItem(
+            id: 'custom_copy',
+            delayMs: 654,
+            content: InvitationContentBlock(
+              kind: InvitationContentKind.copyableText,
+              description: '복사 안내',
+              copyableTexts: ['국민 123'],
+            ),
+          ),
+        ],
+        fields: section.fields,
+        accountGroups: section.accountGroups,
+      ),
+    );
+
+    final adapted = const ProjectToConversationAdapter().build(project);
+    final customText = adapted.firstWhere((item) => item.delayMs == 321);
+    final customCopy = adapted.firstWhere((item) => item.delayMs == 654);
+
+    expect(_summary(customText), '321:message:you->me:text:추가 질문');
+    expect(_summary(customCopy), '654:message:me->you:copyable:복사 안내=국민 123');
+  });
 }
 
 InvitationProject _replaceSection(

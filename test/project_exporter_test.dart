@@ -107,6 +107,70 @@ void main() {
     expect(datasource, isNot(contains(previewPath)));
     expect(projectJson, isNot(contains(previewPath)));
   });
+
+  test('exporter rewrites upload preview paths inside content blocks', () {
+    final original = buildDefaultInvitationProject();
+    final section = original.sections.first;
+    const previewPath = 'blob:http://localhost/content-image';
+    const exportPath = 'assets/images/generated/content_image.png';
+    final project = _replaceSection(
+      original,
+      InvitationSection(
+        id: section.id,
+        kind: section.kind,
+        label: section.label,
+        enabled: section.enabled,
+        messages: section.messages,
+        media: section.media,
+        conversationItems: const [
+          InvitationConversationItem(
+            id: 'custom_media',
+            content: InvitationContentBlock(
+              kind: InvitationContentKind.mediaList,
+              media: [
+                InvitationMedia(
+                  id: 'custom_media_image',
+                  kind: InvitationMediaKind.localImage,
+                  path: previewPath,
+                  isWidthBigger: true,
+                ),
+              ],
+            ),
+          ),
+        ],
+        fields: section.fields,
+        accountGroups: section.accountGroups,
+      ),
+    );
+
+    final bytes = const ProjectExporter().buildZip(
+      project: project,
+      uploadedAssets: [
+        UploadedAsset(
+          mediaId: 'custom_media_image',
+          originalName: 'content-image.png',
+          exportPath: exportPath,
+          previewPath: previewPath,
+          bytes: Uint8List.fromList([4, 5, 6]),
+        ),
+      ],
+    );
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final files = {for (final file in archive.files) file.name: file};
+    final datasource = utf8.decode(
+      files['lib/repository/local_datasource.generated.dart']!.content
+          as List<int>,
+    );
+    final projectJson = utf8.decode(
+      files['wedding_builder_project.json']!.content as List<int>,
+    );
+
+    expect(files.keys, contains(exportPath));
+    expect(datasource, contains(exportPath));
+    expect(projectJson, contains(exportPath));
+    expect(datasource, isNot(contains(previewPath)));
+    expect(projectJson, isNot(contains(previewPath)));
+  });
 }
 
 InvitationProject _replaceSection(
