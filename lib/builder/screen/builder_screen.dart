@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_wedding/builder/adapter/project_exporter.dart';
@@ -27,6 +29,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
   BuilderTab _tab = BuilderTab.invitation;
   late InvitationProject _project = buildDefaultInvitationProject();
   final Map<String, UploadedAsset> _uploadedAssets = {};
+  bool _isPlaying = false;
+  int _uploadGeneration = 0;
 
   @override
   void dispose() {
@@ -39,7 +43,32 @@ class _BuilderScreenState extends State<BuilderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('청첩장 빌더'), centerTitle: false),
+      appBar: AppBar(
+        title: const Text('청첩장 빌더'),
+        centerTitle: false,
+        actions: [
+          FilledButton.icon(
+            onPressed: _importZip,
+            icon: const Icon(Icons.file_open_outlined),
+            label: const Text('가져오기'),
+          ),
+          const SizedBox(width: 8),
+          ExportButton(
+            project: _project,
+            uploadedAssets: _uploadedAssets.values,
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            onPressed: _resetProject,
+            icon: const Icon(Icons.restart_alt),
+            label: const Text('초기화'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red.shade400,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
@@ -69,7 +98,12 @@ class _BuilderScreenState extends State<BuilderScreen> {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Center(child: BuilderMobilePreview(project: _project)),
+            child: Center(
+              child: BuilderMobilePreview(
+                project: _project,
+                isPlaying: _isPlaying,
+              ),
+            ),
           ),
         ),
         SizedBox(width: 460, child: _sectionPanel()),
@@ -105,14 +139,17 @@ class _BuilderScreenState extends State<BuilderScreen> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              ExportButton(
-                project: _project,
-                uploadedAssets: _uploadedAssets.values,
+              IconButton(
+                icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
+                tooltip: _isPlaying ? '일시정지' : '미리보기 재생',
+                onPressed: () => setState(() => _isPlaying = !_isPlaying),
               ),
             ],
           ),
           const Divider(height: 32),
           _announcementEditor(),
+          const SizedBox(height: 12),
+          _profileEditor(),
           const SizedBox(height: 12),
           _contentSectionEditor(),
           const SizedBox(height: 12),
@@ -142,10 +179,10 @@ class _BuilderScreenState extends State<BuilderScreen> {
       color: const Color(0xFFEAF4FF),
       children: [
         TextFormField(
-          key: const ValueKey('app_title'),
-          initialValue: _project.meta.appTitle,
-          decoration: const InputDecoration(labelText: '앱 제목'),
-          onChanged: (value) => _updateMeta(appTitle: value),
+          key: const ValueKey('announcement_title'),
+          initialValue: _project.announcement.displayTitle,
+          decoration: const InputDecoration(labelText: '안내 제목'),
+          onChanged: (value) => _updateAnnouncement(title: value),
         ),
         TextFormField(
           key: const ValueKey('announcement_date_venue'),
@@ -154,18 +191,59 @@ class _BuilderScreenState extends State<BuilderScreen> {
           onChanged: (value) => _updateAnnouncement(dateVenue: value),
         ),
         TextFormField(
-          key: const ValueKey('announcement_intro_image'),
+          key: ValueKey('announcement_intro_image_$_uploadGeneration'),
           initialValue: _project.announcement.introImage,
-          decoration: const InputDecoration(labelText: '대표 이미지 경로'),
+          decoration: InputDecoration(
+            labelText: '대표 이미지 경로',
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.upload_file),
+              tooltip: '이미지 업로드',
+              onPressed: _pickAnnouncementImage,
+            ),
+          ),
           onChanged: (value) => _updateAnnouncement(introImage: value),
         ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: _pickAnnouncementImage,
-            icon: const Icon(Icons.upload_file),
-            label: const Text('첫 화면 이미지 업로드'),
+      ],
+    );
+  }
+
+  Widget _profileEditor() {
+    return _sectionCard(
+      title: '프로필 섹션',
+      icon: Icons.person_outline,
+      color: const Color(0xFFF0E6FF),
+      children: [
+        TextFormField(
+          key: const ValueKey('sender_display_name'),
+          initialValue: _project.meta.senderDisplayName,
+          decoration: const InputDecoration(labelText: '발신자 표시 이름'),
+          onChanged: (value) => _updateMeta(senderDisplayName: value),
+        ),
+        TextFormField(
+          key: ValueKey('profile_image_$_uploadGeneration'),
+          initialValue: _project.profile.profileImage,
+          decoration: InputDecoration(
+            labelText: '프로필 이미지 경로',
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.upload_file),
+              tooltip: '이미지 업로드',
+              onPressed: () => _pickProfileImage(isMain: true),
+            ),
           ),
+          onChanged: (value) => _updateProfile(profileImage: value),
+        ),
+        TextFormField(
+          key: ValueKey('profile_tap_image_$_uploadGeneration'),
+          initialValue: _project.profile.profileTapImage,
+          decoration: InputDecoration(
+            labelText: '프로필 탭 이미지 경로',
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.upload_file),
+              tooltip: '이미지 업로드',
+              onPressed: () => _pickProfileImage(isMain: false),
+            ),
+          ),
+          onChanged: (value) => _updateProfile(profileTapImage: value),
         ),
       ],
     );
@@ -176,22 +254,60 @@ class _BuilderScreenState extends State<BuilderScreen> {
     return _sectionCard(
       title: 'Content 섹션',
       icon: Icons.view_agenda_outlined,
-      color: const Color(0xFFFFF4E2),
+      color: const Color(0xFFFFD180),
       trailing: FilledButton.icon(
         onPressed: () => _addConversationItem(section),
         icon: const Icon(Icons.add),
         label: const Text('Content 추가'),
       ),
       children: [
-        if (section.conversationItems.isEmpty)
+        if (_displayItems(section).isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Text('표시할 Content가 없습니다.'),
           )
         else
-          for (var i = 0; i < section.conversationItems.length; i++)
-            _conversationItemEditor(section, i),
+          _reorderableContentList(section),
       ],
+    );
+  }
+
+  List<MapEntry<int, InvitationConversationItem>> _displayItems(
+    InvitationSection section,
+  ) {
+    return section.conversationItems
+        .asMap()
+        .entries
+        .where((e) => e.value.content.kind != InvitationContentKind.typing)
+        .toList();
+  }
+
+  Widget _reorderableContentList(InvitationSection section) {
+    final display = _displayItems(section);
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: display.length,
+      onReorderItem: (oldIndex, newIndex) {
+        final items = [...section.conversationItems];
+        final realOld = display[oldIndex].key;
+        final realNew = display[newIndex].key;
+        final moved = items.removeAt(realOld);
+        items.insert(realNew, moved);
+        _replaceSelectedSection(
+          _copySection(section, conversationItems: items),
+        );
+      },
+      itemBuilder: (context, displayIndex) {
+        final entry = display[displayIndex];
+        return _conversationItemEditor(
+          key: ValueKey(entry.value.id),
+          section,
+          entry.key,
+          reorderIndex: displayIndex,
+        );
+      },
     );
   }
 
@@ -212,6 +328,21 @@ class _BuilderScreenState extends State<BuilderScreen> {
           maxLines: 4,
           decoration: const InputDecoration(labelText: '엔딩 메시지'),
           onChanged: (value) => _updateEnding(message: value),
+        ),
+        TextFormField(
+          key: const ValueKey('name_characters'),
+          initialValue: _project.meta.nameCharacters.join(', '),
+          decoration: const InputDecoration(
+            labelText: '강조 글자 (쉼표 구분)',
+            helperText: '예: 철, 수, ❤️, 영, 희',
+          ),
+          onChanged: (value) => _updateMeta(
+            nameCharacters: value
+                .split(',')
+                .map((s) => s.trim())
+                .where((s) => s.isNotEmpty)
+                .toList(),
+          ),
         ),
       ],
     );
@@ -280,99 +411,144 @@ class _BuilderScreenState extends State<BuilderScreen> {
     );
   }
 
-  Widget _conversationItemEditor(InvitationSection section, int index) {
+  Widget _conversationItemEditor(
+    InvitationSection section,
+    int index, {
+    Key? key,
+    int reorderIndex = 0,
+  }) {
     final item = section.conversationItems[index];
+    final isMeToYou = item.from == InvitationConversationUser.me;
     return Card(
+      key: key,
       color: Colors.white,
       margin: const EdgeInsets.only(top: 10),
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Content ${index + 1} · ${_contentTypeLabel(item.content.kind)}',
-                    style: Theme.of(context).textTheme.titleSmall,
+      child: Column(
+        children: [
+          MouseRegion(
+            cursor: SystemMouseCursors.grab,
+            child: ReorderableDragStartListener(
+              index: reorderIndex,
+              child: const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Icon(
+                    Icons.drag_handle,
+                    size: 16,
+                    color: Colors.black26,
                   ),
                 ),
-                IconButton(
-                  tooltip: '삭제',
-                  onPressed: () => _removeConversationItem(section, index),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
+              ),
             ),
-            Row(
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: DropdownButtonFormField<InvitationConversationUser>(
-                    value: item.from,
-                    decoration: const InputDecoration(labelText: 'from'),
-                    items:
-                        InvitationConversationUser.values
-                            .map(
-                              (user) => DropdownMenuItem(
-                                value: user,
-                                child: Text(_userLabel(user)),
-                              ),
-                            )
-                            .toList(),
-                    onChanged:
-                        (value) => _updateConversationItem(
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _contentTypeLabel(item.content.kind),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    DropdownButton<bool>(
+                      value: isMeToYou,
+                      isDense: true,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(
+                          value: true,
+                          child: Text('우리 → 하객'),
+                        ),
+                        DropdownMenuItem(
+                          value: false,
+                          child: Text('하객 → 우리'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        _updateConversationItem(
                           section,
                           index,
-                          from: value,
-                        ),
-                  ),
+                          from:
+                              value
+                                  ? InvitationConversationUser.me
+                                  : InvitationConversationUser.you,
+                          to:
+                              value
+                                  ? InvitationConversationUser.you
+                                  : InvitationConversationUser.me,
+                        );
+                      },
+                    ),
+                    IconButton(
+                      tooltip: '삭제',
+                      onPressed: () => _removeConversationItem(section, index),
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: DropdownButtonFormField<InvitationConversationUser>(
-                    value: item.to,
-                    decoration: const InputDecoration(labelText: 'to'),
-                    items:
-                        InvitationConversationUser.values
-                            .map(
-                              (user) => DropdownMenuItem(
-                                value: user,
-                                child: Text(_userLabel(user)),
+                Row(
+                  children: [
+                    const Text('Typing', style: TextStyle(fontSize: 13)),
+                    const SizedBox(width: 4),
+                    SizedBox(
+                      height: 28,
+                      child: FittedBox(
+                        child: Switch(
+                          value: item.typingEnabled,
+                          onChanged:
+                              (value) => _updateConversationItem(
+                                section,
+                                index,
+                                typingEnabled: value,
                               ),
-                            )
-                            .toList(),
-                    onChanged:
-                        (value) =>
-                            _updateConversationItem(section, index, to: value),
-                  ),
+                        ),
+                      ),
+                    ),
+                    if (item.typingEnabled) ...[
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 96,
+                        child: TextFormField(
+                          key: ValueKey('typing_ms_${item.id}'),
+                          initialValue: item.typingDelayMs.toString(),
+                          decoration: const InputDecoration(
+                            suffixText: 'ms',
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            border: OutlineInputBorder(),
+                          ),
+                          keyboardType: TextInputType.number,
+                          onChanged: (value) {
+                            final ms = int.tryParse(value);
+                            if (ms != null) {
+                              _updateConversationItem(
+                                section,
+                                index,
+                                typingDelayMs: ms,
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
+                const SizedBox(height: 4),
+                _contentEditor(section, index, item.content),
               ],
             ),
-            DropdownButtonFormField<InvitationContentKind>(
-              value: item.content.kind,
-              decoration: const InputDecoration(labelText: 'content'),
-              items:
-                  InvitationContentKind.values
-                      .map(
-                        (kind) => DropdownMenuItem(
-                          value: kind,
-                          child: Text(_contentTypeLabel(kind)),
-                        ),
-                      )
-                      .toList(),
-              onChanged:
-                  (value) => _updateConversationContent(
-                    section,
-                    index,
-                    _defaultContentForItem(value ?? item.content.kind, item.id),
-                  ),
-            ),
-            _contentEditor(section, index, item.content),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -435,15 +611,40 @@ class _BuilderScreenState extends State<BuilderScreen> {
     InvitationContentBlock content,
   ) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var i = 0; i < content.media.length; i++)
-          _contentMediaEditor(section, itemIndex, content, i),
+        const SizedBox(height: 8),
+        if (content.media.isNotEmpty)
+          ReorderableListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            itemCount: content.media.length,
+            onReorderItem: (oldIndex, newIndex) {
+              final reordered = [...content.media];
+              final moved = reordered.removeAt(oldIndex);
+              reordered.insert(newIndex, moved);
+              _updateConversationContent(
+                section,
+                itemIndex,
+                _copyContent(content, media: reordered),
+              );
+            },
+            itemBuilder: (context, i) => _contentMediaEditor(
+              key: ValueKey(content.media[i].id),
+              section,
+              itemIndex,
+              content,
+              i,
+              reorderIndex: i,
+            ),
+          ),
         Align(
-          alignment: Alignment.centerLeft,
+          alignment: Alignment.centerRight,
           child: TextButton.icon(
             onPressed: () => _addContentMedia(section, itemIndex, content),
-            icon: const Icon(Icons.add_photo_alternate),
-            label: const Text('이미지 추가'),
+            icon: const Icon(Icons.add_photo_alternate, size: 18),
+            label: const Text('이미지/영상 추가'),
           ),
         ),
       ],
@@ -662,32 +863,61 @@ class _BuilderScreenState extends State<BuilderScreen> {
     InvitationSection section,
     int itemIndex,
     InvitationContentBlock content,
-    int mediaIndex,
-  ) {
+    int mediaIndex, {
+    Key? key,
+    int reorderIndex = 0,
+  }) {
     final media = content.media[mediaIndex];
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
+    final isVideo = media.kind == InvitationMediaKind.video;
+    return Card(
+      key: key,
+      color: const Color(0xFFF9F9F9),
+      margin: const EdgeInsets.only(left: 12, top: 6),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(6),
+        side: const BorderSide(color: Color(0xFFE0E0E0), width: 0.5),
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<InvitationMediaKind>(
-                  value: media.kind,
-                  decoration: const InputDecoration(labelText: '타입'),
+          MouseRegion(
+            cursor: SystemMouseCursors.grab,
+            child: ReorderableDragStartListener(
+              index: reorderIndex,
+              child: const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 2),
+                  child: Icon(
+                    Icons.drag_handle,
+                    size: 14,
+                    color: Colors.black26,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+            Row(
+              children: [
+                Text(
+                  '미디어 ${mediaIndex + 1}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                DropdownButton<bool>(
+                  value: isVideo,
+                  isDense: true,
+                  underline: const SizedBox.shrink(),
                   items: const [
-                    DropdownMenuItem(
-                      value: InvitationMediaKind.localImage,
-                      child: Text('이미지'),
-                    ),
-                    DropdownMenuItem(
-                      value: InvitationMediaKind.remoteImage,
-                      child: Text('원격 이미지'),
-                    ),
-                    DropdownMenuItem(
-                      value: InvitationMediaKind.video,
-                      child: Text('비디오'),
-                    ),
+                    DropdownMenuItem(value: false, child: Text('이미지')),
+                    DropdownMenuItem(value: true, child: Text('비디오')),
                   ],
                   onChanged:
                       (value) => _replaceContentMedia(
@@ -695,84 +925,112 @@ class _BuilderScreenState extends State<BuilderScreen> {
                         itemIndex,
                         content,
                         mediaIndex,
-                        _mediaWithKind(media, value ?? media.kind),
+                        _mediaWithKind(
+                          media,
+                          value == true
+                              ? InvitationMediaKind.video
+                              : InvitationMediaKind.localImage,
+                        ),
                       ),
                 ),
-              ),
-              IconButton(
-                tooltip: '업로드',
-                onPressed:
-                    media.kind == InvitationMediaKind.video
-                        ? null
-                        : () => _pickContentMediaFile(
-                          section,
-                          itemIndex,
-                          content,
-                          mediaIndex,
-                        ),
-                icon: const Icon(Icons.upload_file),
-              ),
-              IconButton(
-                tooltip: '삭제',
-                onPressed:
-                    () => _removeContentMedia(
-                      section,
-                      itemIndex,
-                      content,
-                      mediaIndex,
-                    ),
-                icon: const Icon(Icons.delete_outline),
-              ),
-              SizedBox(
-                width: 128,
-                child: _alignmentField(
-                  value: media.alignment,
-                  onChanged:
-                      (value) => _replaceContentMedia(
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.upload_file, size: 18),
+                  tooltip: '업로드',
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed:
+                      () => _pickContentMediaFile(
                         section,
                         itemIndex,
                         content,
                         mediaIndex,
-                        _copyMedia(media, alignment: value),
                       ),
                 ),
-              ),
-            ],
-          ),
-          TextFormField(
-            key: ValueKey('content_media_${media.id}_${media.kind.name}'),
-            initialValue: media.path,
-            decoration: InputDecoration(
-              labelText:
-                  media.kind == InvitationMediaKind.video
-                      ? '영상 경로'
-                      : media.kind == InvitationMediaKind.remoteImage
-                      ? '이미지 URL'
-                      : '이미지 경로',
-            ),
-            onChanged:
-                (value) => _replaceContentMedia(
-                  section,
-                  itemIndex,
-                  content,
-                  mediaIndex,
-                  _copyMedia(media, path: value),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  tooltip: '삭제',
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed:
+                      () => _removeContentMedia(
+                        section,
+                        itemIndex,
+                        content,
+                        mediaIndex,
+                      ),
                 ),
-          ),
-          if (media.kind == InvitationMediaKind.video)
+              ],
+            ),
+            const SizedBox(height: 4),
             TextFormField(
-              key: ValueKey('content_media_thumb_${media.id}'),
-              initialValue: media.thumbnailPath ?? '',
-              decoration: const InputDecoration(labelText: '썸네일 경로'),
+              key: ValueKey('content_media_${media.id}_${media.kind.name}'),
+              initialValue: media.path,
+              decoration: InputDecoration(
+                labelText: isVideo ? '영상 경로' : '이미지 경로',
+                isDense: true,
+              ),
               onChanged:
                   (value) => _replaceContentMedia(
                     section,
                     itemIndex,
                     content,
                     mediaIndex,
-                    _copyMedia(media, thumbnailPath: value),
+                    _copyMedia(media, path: value),
                   ),
             ),
+            if (isVideo)
+              TextFormField(
+                key: ValueKey('content_media_thumb_${media.id}'),
+                initialValue: media.thumbnailPath ?? '',
+                decoration: InputDecoration(
+                  labelText: '썸네일 경로',
+                  isDense: true,
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.upload_file, size: 18),
+                    tooltip: '썸네일 업로드',
+                    onPressed:
+                        () => _pickContentMediaFile(
+                          section,
+                          itemIndex,
+                          content,
+                          mediaIndex,
+                          isThumbnail: true,
+                        ),
+                  ),
+                ),
+                onChanged:
+                    (value) => _replaceContentMedia(
+                      section,
+                      itemIndex,
+                      content,
+                      mediaIndex,
+                      _copyMedia(media, thumbnailPath: value),
+                    ),
+              ),
+            SizedBox(
+              width: 140,
+              child: _alignmentField(
+                value: media.alignment,
+                onChanged:
+                    (value) => _replaceContentMedia(
+                      section,
+                      itemIndex,
+                      content,
+                      mediaIndex,
+                      _copyMedia(media, alignment: value),
+                    ),
+              ),
+            ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -813,13 +1071,6 @@ class _BuilderScreenState extends State<BuilderScreen> {
     };
   }
 
-  String _userLabel(InvitationConversationUser user) {
-    return switch (user) {
-      InvitationConversationUser.me => '우리',
-      InvitationConversationUser.you => '하객',
-    };
-  }
-
   String _formatCopyableGroups(List<InvitationAccountGroup> groups) {
     return groups
         .map((group) => [group.label, ...group.accounts].join('\n'))
@@ -849,19 +1100,9 @@ class _BuilderScreenState extends State<BuilderScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '링크 공유',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              ExportButton(
-                project: _project,
-                uploadedAssets: _uploadedAssets.values,
-              ),
-            ],
+          Text(
+            '링크 공유',
+            style: Theme.of(context).textTheme.titleLarge,
           ),
           TextFormField(
             initialValue: _project.share.ogTitle,
@@ -875,20 +1116,201 @@ class _BuilderScreenState extends State<BuilderScreen> {
           ),
           TextFormField(
             initialValue: _project.share.ogImage,
-            decoration: const InputDecoration(labelText: '공유 이미지 URL/경로'),
-            onChanged: (value) => _updateShare(ogImage: value),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _pickShareOgImage,
-              icon: const Icon(Icons.upload_file),
-              label: const Text('공유 이미지 업로드'),
+            decoration: InputDecoration(
+              labelText: '공유 이미지 URL/경로',
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.upload_file),
+                tooltip: '이미지 업로드',
+                onPressed: _pickShareOgImage,
+              ),
             ),
+            onChanged: (value) => _updateShare(ogImage: value),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _importZip() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['zip'],
+      withData: true,
+    );
+    final bytes = result?.files.single.bytes;
+    if (bytes == null) return;
+
+    try {
+      final archive = ZipDecoder().decodeBytes(bytes);
+      final projectFile = archive.files.firstWhere(
+        (f) => f.name == 'wedding_builder_project.json',
+      );
+      final json = jsonDecode(utf8.decode(projectFile.content as List<int>))
+          as Map<String, Object?>;
+      var project = InvitationProject.fromJson(json);
+
+      final assetFiles = <String, ArchiveFile>{};
+      for (final file in archive.files) {
+        if (file.name.startsWith('assets/') && file.isFile) {
+          assetFiles[file.name] = file;
+        }
+      }
+
+      String restoreAsset(String path, String assetId) {
+        final file = assetFiles[path];
+        if (file == null) return path;
+        final fileBytes = Uint8List.fromList(file.content as List<int>);
+        final mime = _mimeTypeForFileName(path);
+        final previewUrl = createUploadPreviewUrl(fileBytes, mime);
+        _discardUploadedAsset(assetId);
+        _uploadedAssets[assetId] = UploadedAsset(
+          mediaId: assetId,
+          originalName: path.split('/').last,
+          exportPath: path,
+          previewPath: previewUrl,
+          bytes: fileBytes,
+        );
+        return previewUrl;
+      }
+
+      final introPreview = restoreAsset(
+        project.announcement.introImage,
+        ProjectExporter.announcementIntroAssetId,
+      );
+      final ogPreview = restoreAsset(
+        project.share.ogImage,
+        ProjectExporter.shareOgAssetId,
+      );
+
+      project = InvitationProject(
+        schemaVersion: project.schemaVersion,
+        contentDriven: project.contentDriven,
+        meta: project.meta,
+        announcement: InvitationAnnouncement(
+          groomName: project.announcement.groomName,
+          brideName: project.announcement.brideName,
+          title: project.announcement.title,
+          introImage: introPreview,
+          dateVenue: project.announcement.dateVenue,
+        ),
+        profile: InvitationProfile(
+          profileImage: restoreAsset(
+            project.profile.profileImage,
+            'profile_image',
+          ),
+          profileTapImage: restoreAsset(
+            project.profile.profileTapImage,
+            'profile_tap_image',
+          ),
+        ),
+        share: InvitationShare(
+          ogTitle: project.share.ogTitle,
+          ogDescription: project.share.ogDescription,
+          ogImage: ogPreview,
+        ),
+        ending: project.ending,
+        footer: project.footer,
+        contentItems: project.contentItems.map((item) {
+          final media = item.content.media.map((m) {
+            final preview = restoreAsset(m.path, m.id);
+            var restored = InvitationMedia(
+              id: m.id,
+              kind: m.kind,
+              path: preview,
+              thumbnailPath: m.thumbnailPath,
+              isWidthBigger: m.isWidthBigger,
+              alignment: m.alignment,
+            );
+            if (m.thumbnailPath != null && m.thumbnailPath!.isNotEmpty) {
+              final thumbPreview = restoreAsset(
+                m.thumbnailPath!,
+                '${m.id}_thumb',
+              );
+              restored = InvitationMedia(
+                id: m.id,
+                kind: m.kind,
+                path: restored.path,
+                thumbnailPath: thumbPreview,
+                isWidthBigger: m.isWidthBigger,
+                alignment: m.alignment,
+              );
+            }
+            return restored;
+          }).toList();
+          return InvitationConversationItem(
+            id: item.id,
+            from: item.from,
+            to: item.to,
+            delayMs: item.delayMs,
+            typingEnabled: item.typingEnabled,
+            typingDelayMs: item.typingDelayMs,
+            content: InvitationContentBlock(
+              kind: item.content.kind,
+              text: item.content.text,
+              title: item.content.title,
+              description: item.content.description,
+              copyableTexts: item.content.copyableTexts,
+              copyableGroups: item.content.copyableGroups,
+              media: media,
+              fields: item.content.fields,
+            ),
+          );
+        }).toList(),
+        sections: project.sections,
+      );
+
+      _uploadGeneration++;
+      setState(() {
+        _project = project;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('프로젝트를 가져왔습니다.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('가져오기 실패: $e')),
+        );
+      }
+    }
+  }
+
+  void _resetProject() {
+    showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('초기화'),
+        content: const Text('Content를 모두 삭제하고 엔딩/Footer를 숨기시겠습니까?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('초기화'),
+          ),
+        ],
+      ),
+    ).then((confirmed) {
+      if (confirmed != true) return;
+      setState(() {
+        _project = _copyProject(
+          contentItems: const [],
+          ending: InvitationEnding(
+            message: _project.ending.message,
+            visible: false,
+          ),
+          footer: InvitationFooter(
+            footerText: _project.footer.footerText,
+            appVersion: _project.footer.appVersion,
+            visible: false,
+          ),
+        );
+      });
+    });
   }
 
   void _replaceSelectedSection(InvitationSection section) {
@@ -904,6 +1326,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
           (name) => _generatedStandaloneAssetPath('announcement_intro', name),
     );
     if (previewPath == null) return;
+    _uploadGeneration++;
     _updateAnnouncement(introImage: previewPath, keepUploadedAsset: true);
   }
 
@@ -914,6 +1337,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
           (name) => _generatedStandaloneAssetPath('share_og', name),
     );
     if (previewPath == null) return;
+    _uploadGeneration++;
     _updateShare(ogImage: previewPath, keepUploadedAsset: true);
   }
 
@@ -979,7 +1403,26 @@ class _BuilderScreenState extends State<BuilderScreen> {
     return extension;
   }
 
-  void _addConversationItem(InvitationSection section) {
+  Future<void> _addConversationItem(InvitationSection section) async {
+    final kind = await showDialog<InvitationContentKind>(
+      context: context,
+      builder:
+          (context) => SimpleDialog(
+            title: const Text('Content 타입 선택'),
+            children:
+                InvitationContentKind.values
+                    .where((kind) => kind != InvitationContentKind.typing)
+                    .map(
+                      (kind) => SimpleDialogOption(
+                        onPressed: () => Navigator.pop(context, kind),
+                        child: Text(_contentTypeLabel(kind)),
+                      ),
+                    )
+                    .toList(),
+          ),
+    );
+    if (kind == null) return;
+
     final id = '${section.id}_content_${section.conversationItems.length + 1}';
     _replaceSelectedSection(
       _copySection(
@@ -988,7 +1431,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
           ...section.conversationItems,
           InvitationConversationItem(
             id: id,
-            content: _defaultContentForItem(InvitationContentKind.text, id),
+            content: _defaultContentForItem(kind, id),
           ),
         ],
       ),
@@ -1001,7 +1444,9 @@ class _BuilderScreenState extends State<BuilderScreen> {
       _discardUploadedAsset(media.id);
     }
     final items = [...section.conversationItems]..removeAt(index);
-    _replaceSelectedSection(_copySection(section, conversationItems: items));
+    _replaceSelectedSection(
+      _copySection(section, conversationItems: items),
+    );
   }
 
   void _updateConversationItem(
@@ -1010,6 +1455,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
     InvitationConversationUser? from,
     InvitationConversationUser? to,
     int? delayMs,
+    bool? typingEnabled,
+    int? typingDelayMs,
   }) {
     final items = [...section.conversationItems];
     final item = items[index];
@@ -1018,6 +1465,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
       from: from ?? item.from,
       to: to ?? item.to,
       delayMs: delayMs ?? item.delayMs,
+      typingEnabled: typingEnabled ?? item.typingEnabled,
+      typingDelayMs: typingDelayMs ?? item.typingDelayMs,
       content: item.content,
     );
     _replaceSelectedSection(_copySection(section, conversationItems: items));
@@ -1035,6 +1484,8 @@ class _BuilderScreenState extends State<BuilderScreen> {
       from: item.from,
       to: item.to,
       delayMs: item.delayMs,
+      typingEnabled: item.typingEnabled,
+      typingDelayMs: item.typingDelayMs,
       content: content,
     );
     _replaceSelectedSection(_copySection(section, conversationItems: items));
@@ -1113,29 +1564,44 @@ class _BuilderScreenState extends State<BuilderScreen> {
     InvitationSection section,
     int itemIndex,
     InvitationContentBlock content,
-    int mediaIndex,
-  ) async {
+    int mediaIndex, {
+    bool isThumbnail = false,
+  }) async {
     final item = section.conversationItems[itemIndex];
     final media = content.media[mediaIndex];
+    final assetId = isThumbnail ? '${media.id}_thumb' : media.id;
     final previewPath = await _pickImageAsset(
-      assetId: media.id,
+      assetId: assetId,
       exportPathForName:
           (name) => _generatedContentAssetPath(section, item, mediaIndex, name),
     );
     if (previewPath == null) return;
-    _replaceContentMedia(
-      section,
-      itemIndex,
-      content,
-      mediaIndex,
-      _copyMedia(
-        media,
-        kind: InvitationMediaKind.localImage,
-        path: previewPath,
-        thumbnailPath: null,
-      ),
-      keepUploadedAsset: true,
-    );
+    if (isThumbnail) {
+      _replaceContentMedia(
+        section,
+        itemIndex,
+        content,
+        mediaIndex,
+        _copyMedia(media, thumbnailPath: previewPath),
+        keepUploadedAsset: true,
+      );
+    } else {
+      _replaceContentMedia(
+        section,
+        itemIndex,
+        content,
+        mediaIndex,
+        _copyMedia(
+          media,
+          kind:
+              media.kind == InvitationMediaKind.video
+                  ? InvitationMediaKind.video
+                  : InvitationMediaKind.localImage,
+          path: previewPath,
+        ),
+        keepUploadedAsset: true,
+      );
+    }
   }
 
   void _discardUploadedAsset(String mediaId) {
@@ -1146,6 +1612,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
   }
 
   void _updateAnnouncement({
+    String? title,
     String? introImage,
     String? dateVenue,
     bool keepUploadedAsset = false,
@@ -1158,24 +1625,59 @@ class _BuilderScreenState extends State<BuilderScreen> {
         announcement: InvitationAnnouncement(
           groomName: _project.announcement.groomName,
           brideName: _project.announcement.brideName,
+          title: title ?? _project.announcement.title,
           introImage: introImage ?? _project.announcement.introImage,
           dateVenue: dateVenue ?? _project.announcement.dateVenue,
         ),
       );
     });
+
   }
 
-  void _updateMeta({String? appTitle}) {
+  void _updateMeta({
+    String? appTitle,
+    String? senderDisplayName,
+    List<String>? nameCharacters,
+  }) {
     setState(() {
       _project = _copyProject(
         meta: InvitationMeta(
           appTitle: appTitle ?? _project.meta.appTitle,
-          nameCharacters: _project.meta.nameCharacters,
-          senderDisplayName: _project.meta.senderDisplayName,
+          nameCharacters: nameCharacters ?? _project.meta.nameCharacters,
+          senderDisplayName:
+              senderDisplayName ?? _project.meta.senderDisplayName,
           typingGif: _project.meta.typingGif,
         ),
       );
     });
+  }
+
+  void _updateProfile({String? profileImage, String? profileTapImage}) {
+    setState(() {
+      _project = _copyProject(
+        profile: InvitationProfile(
+          profileImage: profileImage ?? _project.profile.profileImage,
+          profileTapImage:
+              profileTapImage ?? _project.profile.profileTapImage,
+        ),
+      );
+    });
+  }
+
+  Future<void> _pickProfileImage({required bool isMain}) async {
+    final assetId = isMain ? 'profile_image' : 'profile_tap_image';
+    final previewPath = await _pickImageAsset(
+      assetId: assetId,
+      exportPathForName:
+          (name) => _generatedStandaloneAssetPath(assetId, name),
+    );
+    if (previewPath == null) return;
+    _uploadGeneration++;
+    if (isMain) {
+      _updateProfile(profileImage: previewPath);
+    } else {
+      _updateProfile(profileTapImage: previewPath);
+    }
   }
 
   void _updateEnding({String? message, bool? visible}) {
@@ -1219,11 +1721,13 @@ class _BuilderScreenState extends State<BuilderScreen> {
         ),
       );
     });
+
   }
 
   InvitationProject _copyProject({
     InvitationMeta? meta,
     InvitationAnnouncement? announcement,
+    InvitationProfile? profile,
     InvitationShare? share,
     InvitationEnding? ending,
     InvitationFooter? footer,
@@ -1235,7 +1739,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
       contentDriven: _project.contentDriven,
       meta: meta ?? _project.meta,
       announcement: announcement ?? _project.announcement,
-      profile: _project.profile,
+      profile: profile ?? _project.profile,
       share: share ?? _project.share,
       ending: ending ?? _project.ending,
       footer: footer ?? _project.footer,
@@ -1374,12 +1878,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
     return InvitationMedia(
       id: media.id,
       kind: kind,
-      path:
-          kind == InvitationMediaKind.video
-              ? ''
-              : kind == InvitationMediaKind.remoteImage
-              ? 'https://example.com/image.jpg'
-              : 'assets/images/generated/new_image.jpg',
+      path: kind == InvitationMediaKind.video ? '' : media.path,
       thumbnailPath: kind == InvitationMediaKind.video ? '' : null,
       isWidthBigger: media.isWidthBigger,
       alignment: media.alignment,

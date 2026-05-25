@@ -10,7 +10,7 @@ class SharePreviewPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SizedBox(
-        width: 390,
+        width: 440,
         child: Card(
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -48,10 +48,15 @@ class SharePreviewPanel extends StatelessWidget {
                         context,
                       ).textTheme.bodyMedium?.copyWith(color: Colors.black54),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      '공유 카드 미리보기',
-                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    const SizedBox(height: 12),
+                    Text(
+                      'https://example.com/wedding',
+                      style: TextStyle(
+                        color: Colors.blue.shade700,
+                        decoration: TextDecoration.underline,
+                        decorationColor: Colors.blue.shade700,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),

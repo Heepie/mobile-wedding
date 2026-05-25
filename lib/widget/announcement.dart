@@ -3,11 +3,25 @@ import 'package:mobile_wedding/config/wedding_config.dart';
 
 class Announcement extends StatelessWidget {
   final VoidCallback onShowImmediately;
+  final String? title;
+  final String? dateVenue;
+  final String? introImage;
 
-  const Announcement({super.key, required this.onShowImmediately});
+  const Announcement({
+    super.key,
+    required this.onShowImmediately,
+    this.title,
+    this.dateVenue,
+    this.introImage,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final displayTitle = title ??
+        '${WeddingConfig.groomName} ${WeddingConfig.brideName} 결혼해요!';
+    final displayDateVenue = dateVenue ?? WeddingConfig.announcementDateVenue;
+    final displayImage = introImage ?? WeddingConfig.introImage;
+
     return Column(
       children: [
         ClipRRect(
@@ -16,20 +30,20 @@ class Announcement extends StatelessWidget {
             bottomRight: Radius.circular(12),
           ),
           child: Image.asset(
-            WeddingConfig.introImage,
+            displayImage,
             width: double.infinity,
             fit: BoxFit.cover,
           ),
         ),
         const SizedBox(height: 16),
         Text(
-          '${WeddingConfig.groomName} ${WeddingConfig.brideName} 결혼해요!',
+          displayTitle,
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        const Text(
-          WeddingConfig.announcementDateVenue,
-          style: TextStyle(fontSize: 14, color: Colors.grey),
+        Text(
+          displayDateVenue,
+          style: const TextStyle(fontSize: 14, color: Colors.grey),
         ),
         const SizedBox(height: 16),
         TextButton(

@@ -206,12 +206,20 @@ class WeddingConfig {
       announcement: InvitationAnnouncement(
         groomName: project.announcement.groomName,
         brideName: project.announcement.brideName,
+        title: project.announcement.title,
         introImage:
             assetsByMediaId[announcementIntroAssetId]?.exportPath ??
             project.announcement.introImage,
         dateVenue: project.announcement.dateVenue,
       ),
-      profile: project.profile,
+      profile: InvitationProfile(
+        profileImage:
+            assetsByMediaId['profile_image']?.exportPath ??
+            project.profile.profileImage,
+        profileTapImage:
+            assetsByMediaId['profile_tap_image']?.exportPath ??
+            project.profile.profileTapImage,
+      ),
       share: InvitationShare(
         ogTitle: project.share.ogTitle,
         ogDescription: project.share.ogDescription,
@@ -233,12 +241,13 @@ class WeddingConfig {
               label: section.label,
               enabled: section.enabled,
               messages: section.messages,
-              media:
+              media: _reclassifyMediaByPosition(
                   section.media.map((media) {
                     final asset = assetsByMediaId[media.id];
                     if (asset == null) return media;
                     return _mediaForExport(media, asset);
                   }).toList(),
+                ),
               conversationItems:
                   section.conversationItems.map((item) {
                     return _conversationItemForExport(item, assetsByMediaId);
@@ -254,11 +263,19 @@ class WeddingConfig {
     InvitationConversationItem item,
     Map<String, UploadedAsset> assetsByMediaId,
   ) {
+    final exportMedia =
+        item.content.media.map((media) {
+          final asset = assetsByMediaId[media.id];
+          if (asset == null) return media;
+          return _mediaForExport(media, asset);
+        }).toList();
     return InvitationConversationItem(
       id: item.id,
       from: item.from,
       to: item.to,
       delayMs: item.delayMs,
+      typingEnabled: item.typingEnabled,
+      typingDelayMs: item.typingDelayMs,
       content: InvitationContentBlock(
         kind: item.content.kind,
         text: item.content.text,
@@ -267,14 +284,33 @@ class WeddingConfig {
         copyableTexts: item.content.copyableTexts,
         copyableGroups: item.content.copyableGroups,
         media:
-            item.content.media.map((media) {
-              final asset = assetsByMediaId[media.id];
-              if (asset == null) return media;
-              return _mediaForExport(media, asset);
-            }).toList(),
+            item.content.kind == InvitationContentKind.mediaList
+                ? _reclassifyMediaByPosition(exportMedia)
+                : exportMedia,
         fields: item.content.fields,
       ),
     );
+  }
+
+  List<InvitationMedia> _reclassifyMediaByPosition(List<InvitationMedia> media) {
+    if (media.length <= 3) return media;
+    return [
+      for (var i = 0; i < media.length; i++)
+        if (media[i].kind == InvitationMediaKind.video)
+          media[i]
+        else
+          InvitationMedia(
+            id: media[i].id,
+            kind:
+                (i == 0 || i == 1 || i == media.length - 1)
+                    ? InvitationMediaKind.localImage
+                    : InvitationMediaKind.remoteImage,
+            path: media[i].path,
+            thumbnailPath: media[i].thumbnailPath,
+            isWidthBigger: media[i].isWidthBigger,
+            alignment: media[i].alignment,
+          ),
+    ];
   }
 
   InvitationMedia _mediaForExport(InvitationMedia media, UploadedAsset asset) {

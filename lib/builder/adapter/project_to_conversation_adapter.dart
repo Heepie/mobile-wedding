@@ -46,14 +46,27 @@ class ProjectToConversationAdapter {
   List<ConversationWithDelay> _buildConversationItems(
     Iterable<InvitationConversationItem> items,
   ) {
-    return [
-      for (final item in items)
+    final result = <ConversationWithDelay>[];
+    for (final item in items) {
+      if (item.content.kind == InvitationContentKind.typing) continue;
+      if (item.typingEnabled) {
+        result.add(
+          Message(
+            from: _conversationUser(item.from),
+            to: _conversationUser(item.to),
+            content: TypingContent(),
+          ).addDelay(item.typingDelayMs),
+        );
+      }
+      result.add(
         Message(
           from: _conversationUser(item.from),
           to: _conversationUser(item.to),
           content: _contentBlock(item.content),
         ).addDelay(item.delayMs),
-    ];
+      );
+    }
+    return result;
   }
 
   List<ConversationWithDelay> _buildGreetingGallery(InvitationSection section) {
@@ -235,9 +248,9 @@ class ProjectToConversationAdapter {
     return switch (content.kind) {
       InvitationContentKind.text => TextContent(text: content.text),
       InvitationContentKind.richText => RichTextContent(text: content.text),
-      InvitationContentKind.mediaList => MediaListContent(
-        mediaList: _toMediaList(content.media),
-      ),
+      InvitationContentKind.mediaList => content.media.length == 1
+          ? _toMedia(content.media.first)
+          : MediaListContent(mediaList: _toMediaList(content.media)),
       InvitationContentKind.map => MapContent(
         image: _toFirstMedia(content.media),
         naverLink: content.fields['naverMapLink'] ?? '',

@@ -6,18 +6,66 @@ import 'package:mobile_wedding/viewmodel/conversation_viewmodel.dart';
 import 'package:mobile_wedding/widget/conversation_widget.dart';
 import 'package:mobile_wedding/widget/date_divider.dart';
 
-class BuilderMobilePreview extends StatelessWidget {
+class BuilderMobilePreview extends StatefulWidget {
   final InvitationProject project;
+  final bool isPlaying;
 
-  const BuilderMobilePreview({super.key, required this.project});
+  const BuilderMobilePreview({
+    super.key,
+    required this.project,
+    this.isPlaying = false,
+  });
+
+  @override
+  State<BuilderMobilePreview> createState() => _BuilderMobilePreviewState();
+}
+
+class _BuilderMobilePreviewState extends State<BuilderMobilePreview> {
+  late final ProjectPreviewRepository _repository;
+  late ConversationViewModel _viewModel;
+  late ScrollController _scrollController;
+  int _playGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController();
+    _repository = ProjectPreviewRepository(project: widget.project);
+    _viewModel = ConversationViewModel(_repository);
+    _viewModel.showAllImmediately();
+  }
+
+  @override
+  void didUpdateWidget(covariant BuilderMobilePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final playChanged = widget.isPlaying != oldWidget.isPlaying;
+
+    if (playChanged) {
+      _playGeneration++;
+      _repository.project = widget.project;
+      _viewModel.dispose();
+      _viewModel = ConversationViewModel(_repository);
+      if (!widget.isPlaying) {
+        _viewModel.showAllImmediately();
+      }
+      return;
+    }
+
+    if (!widget.isPlaying) {
+      _repository.project = widget.project;
+      _viewModel.showAllImmediately();
+    }
+  }
+
+  @override
+  void dispose() {
+    _viewModel.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = ConversationViewModel(
-      ProjectPreviewRepository(project: project),
-    )..showAllImmediately();
-    final scrollController = ScrollController();
-
     return DecoratedBox(
       decoration: BoxDecoration(
         color: backgroundColor,
@@ -29,13 +77,32 @@ class BuilderMobilePreview extends StatelessWidget {
         child: SizedBox(
           width: 390,
           child: ListView(
-            controller: scrollController,
+            controller: _scrollController,
             children: [
-              _AnnouncementPreview(project: project),
+              _AnnouncementPreview(
+                project: widget.project,
+                onShowAll: () {
+                  _scrollController.animateTo(
+                    _scrollController.position.maxScrollExtent,
+                    duration: const Duration(milliseconds: 400),
+                    curve: Curves.easeOut,
+                  );
+                },
+              ),
               const DateDivider(),
               ConversationWidget(
-                viewModel: viewModel,
-                scrollController: scrollController,
+                key: ValueKey('conv_$_playGeneration'),
+                viewModel: _viewModel,
+                scrollController: _scrollController,
+                showEnding: widget.project.ending.visible,
+                showFooter: widget.project.footer.visible,
+                endingMessage: widget.project.ending.message,
+                footerText: widget.project.footer.footerText,
+                appVersion: widget.project.footer.appVersion,
+                profileImage: widget.project.profile.profileImage,
+                profileTapImage: widget.project.profile.profileTapImage,
+                senderDisplayName: widget.project.meta.senderDisplayName,
+                nameCharacters: widget.project.meta.nameCharacters,
               ),
             ],
           ),
@@ -47,8 +114,9 @@ class BuilderMobilePreview extends StatelessWidget {
 
 class _AnnouncementPreview extends StatelessWidget {
   final InvitationProject project;
+  final VoidCallback? onShowAll;
 
-  const _AnnouncementPreview({required this.project});
+  const _AnnouncementPreview({required this.project, this.onShowAll});
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +132,7 @@ class _AnnouncementPreview extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          '${announcement.groomName} ${announcement.brideName} 결혼해요!',
+          announcement.displayTitle,
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
@@ -73,7 +141,7 @@ class _AnnouncementPreview extends StatelessWidget {
           style: const TextStyle(fontSize: 14, color: Colors.grey),
         ),
         const SizedBox(height: 16),
-        const TextButton(onPressed: null, child: Text('전체 내용 바로 보기')),
+        TextButton(onPressed: onShowAll, child: const Text('전체 내용 바로 보기')),
         const SizedBox(height: 8),
       ],
     );

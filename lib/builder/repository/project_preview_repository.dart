@@ -4,10 +4,10 @@ import 'package:mobile_wedding/model/conversation.dart';
 import 'package:mobile_wedding/repository/repository.dart';
 
 class ProjectPreviewRepository implements Repository {
-  final InvitationProject project;
+  InvitationProject project;
   final ProjectToConversationAdapter adapter;
 
-  const ProjectPreviewRepository({
+  ProjectPreviewRepository({
     required this.project,
     this.adapter = const ProjectToConversationAdapter(),
   });

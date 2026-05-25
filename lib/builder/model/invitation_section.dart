@@ -94,6 +94,8 @@ class InvitationConversationItem {
   final InvitationConversationUser from;
   final InvitationConversationUser to;
   final int delayMs;
+  final bool typingEnabled;
+  final int typingDelayMs;
   final InvitationContentBlock content;
 
   const InvitationConversationItem({
@@ -101,6 +103,8 @@ class InvitationConversationItem {
     this.from = InvitationConversationUser.me,
     this.to = InvitationConversationUser.you,
     this.delayMs = 1000,
+    this.typingEnabled = false,
+    this.typingDelayMs = 700,
     required this.content,
   });
 
@@ -114,6 +118,8 @@ class InvitationConversationItem {
         json['to'] as String? ?? InvitationConversationUser.you.name,
       ),
       delayMs: json['delayMs'] as int? ?? 1000,
+      typingEnabled: json['typingEnabled'] as bool? ?? false,
+      typingDelayMs: json['typingDelayMs'] as int? ?? 700,
       content: InvitationContentBlock.fromJson(
         json['content']! as Map<String, Object?>,
       ),
@@ -126,6 +132,8 @@ class InvitationConversationItem {
       'from': from.name,
       'to': to.name,
       'delayMs': delayMs,
+      'typingEnabled': typingEnabled,
+      'typingDelayMs': typingDelayMs,
       'content': content.toJson(),
     };
   }

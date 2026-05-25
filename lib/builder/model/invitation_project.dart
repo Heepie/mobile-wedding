@@ -35,20 +35,26 @@ class InvitationMeta {
 class InvitationAnnouncement {
   final String groomName;
   final String brideName;
+  final String title;
   final String introImage;
   final String dateVenue;
 
   const InvitationAnnouncement({
     required this.groomName,
     required this.brideName,
+    this.title = '',
     required this.introImage,
     required this.dateVenue,
   });
+
+  String get displayTitle =>
+      title.isNotEmpty ? title : '$groomName $brideName 결혼해요!';
 
   factory InvitationAnnouncement.fromJson(Map<String, Object?> json) {
     return InvitationAnnouncement(
       groomName: json['groomName']! as String,
       brideName: json['brideName']! as String,
+      title: json['title'] as String? ?? '',
       introImage: json['introImage']! as String,
       dateVenue: json['dateVenue']! as String,
     );
@@ -58,6 +64,7 @@ class InvitationAnnouncement {
     return {
       'groomName': groomName,
       'brideName': brideName,
+      'title': title,
       'introImage': introImage,
       'dateVenue': dateVenue,
     };

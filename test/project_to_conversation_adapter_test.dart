@@ -111,6 +111,7 @@ InvitationProject _replaceSection(
 ) {
   return InvitationProject(
     schemaVersion: project.schemaVersion,
+    contentDriven: false,
     meta: project.meta,
     announcement: project.announcement,
     profile: project.profile,

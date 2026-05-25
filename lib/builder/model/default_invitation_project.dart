@@ -133,14 +133,11 @@ List<InvitationConversationItem> _groomHistoryItems(InvitationSection section) {
 
 List<InvitationConversationItem> _brideHistoryItems(InvitationSection section) {
   return [
-    _item(
-      id: '${section.id}_typing',
-      delayMs: 500,
-      content: const InvitationContentBlock(kind: InvitationContentKind.typing),
-    ),
     if (section.media.isNotEmpty)
       _item(
         id: '${section.id}_media',
+        typingEnabled: true,
+        typingDelayMs: 500,
         content: InvitationContentBlock(
           kind: InvitationContentKind.mediaList,
           media: section.media,
@@ -175,18 +172,13 @@ List<InvitationConversationItem> _attractionHobbyItems(
 List<InvitationConversationItem> _finalPhotoItems(InvitationSection section) {
   final message = section.messages.firstOrNull;
   return [
-    if (message?.typingBefore == true && message?.typingDelayMs != null)
-      _item(
-        id: '${section.id}_typing',
-        delayMs: message!.typingDelayMs!,
-        content: const InvitationContentBlock(
-          kind: InvitationContentKind.typing,
-        ),
-      ),
     if (section.media.isNotEmpty)
       _item(
         id: '${section.id}_media',
         delayMs: message?.delayMs ?? 1000,
+        typingEnabled:
+            message?.typingBefore == true && message?.typingDelayMs != null,
+        typingDelayMs: message?.typingDelayMs ?? 700,
         content: InvitationContentBlock(
           kind: InvitationContentKind.mediaList,
           media: [section.media.first],
@@ -200,17 +192,6 @@ List<InvitationConversationItem> _messageItems(
 ) {
   final items = <InvitationConversationItem>[];
   for (final message in messages) {
-    if (message.typingBefore && message.typingDelayMs != null) {
-      items.add(
-        _item(
-          id: '${message.id}_typing',
-          delayMs: message.typingDelayMs!,
-          content: const InvitationContentBlock(
-            kind: InvitationContentKind.typing,
-          ),
-        ),
-      );
-    }
     items.add(
       _item(
         id: message.id,
@@ -223,6 +204,8 @@ List<InvitationConversationItem> _messageItems(
                 ? InvitationConversationUser.you
                 : InvitationConversationUser.me,
         delayMs: message.delayMs,
+        typingEnabled: message.typingBefore && message.typingDelayMs != null,
+        typingDelayMs: message.typingDelayMs ?? 700,
         content: InvitationContentBlock(
           kind:
               message.kind == InvitationMessageKind.richText
@@ -241,6 +224,8 @@ InvitationConversationItem _item({
   InvitationConversationUser from = InvitationConversationUser.me,
   InvitationConversationUser to = InvitationConversationUser.you,
   int delayMs = 1000,
+  bool typingEnabled = false,
+  int typingDelayMs = 700,
   required InvitationContentBlock content,
 }) {
   return InvitationConversationItem(
@@ -248,6 +233,8 @@ InvitationConversationItem _item({
     from: from,
     to: to,
     delayMs: delayMs,
+    typingEnabled: typingEnabled,
+    typingDelayMs: typingDelayMs,
     content: content,
   );
 }
